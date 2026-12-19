@@ -9,9 +9,9 @@ export default defineConfig({
   testDir: '.',
   use: { ...base.use, baseURL: 'http://127.0.0.1:5291' },
   webServer: {
-    command: 'npx vite web --host 127.0.0.1 --port 5291 --strictPort',
+    command: 'npx vite --config e2e/engine/vite.config.ts --host 127.0.0.1 --port 5291 --strictPort',
     cwd: join(import.meta.dirname, '../..'),
     url: 'http://127.0.0.1:5291/',
-    reuseExistingServer: true,
+    reuseExistingServer: false,
   },
 });
