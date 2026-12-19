@@ -1,0 +1,31 @@
+{
+  "name": "@unsaid/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/geist-mono": "5.3.1",
+    "@openuidev/react-lang": "1.3.1",
+    "@unsaid/api": "*",
+    "@unsaid/codec": "*",
+    "@unsaid/core": "*",
+    "@unsaid/screen": "*",
+    "esbuild-wasm": "0.28.2",
+    "fast-check": "5.0.1",
+    "lucide-react": "1.94.0",
+    "pure-rand": "8.4.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.4"
+  }
+}

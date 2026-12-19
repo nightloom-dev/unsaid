@@ -1,0 +1,10 @@
+{
+  "name": "@unsaid/api",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@unsaid/core": "*",
+    "zod": "4.6.7"
+  }
+}

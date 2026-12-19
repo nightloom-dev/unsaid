@@ -1,0 +1,8 @@
+{
+  // INV-3, the pure core: no DOM library and no Node types, so fetch, document, window,
+  // XMLHttpRequest and process do not compile in packages/core and packages/codec.
+  // Their tests and fixtures are checked by the root tsconfig.json instead.
+  "extends": "../tsconfig.base.json",
+  "include": ["core/src", "codec/src"],
+  "exclude": ["**/*.test.ts", "**/fixtures"]
+}

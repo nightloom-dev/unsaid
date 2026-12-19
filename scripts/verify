@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Every machine check of the repo. CI runs exactly this script.
+# Prints one line per step and stops at the first failure, showing that step's output.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+step() {
+  local name=$1 log
+  shift
+  log=$(mktemp)
+  if "$@" >"$log" 2>&1; then
+    echo "ok    $name"
+    rm -f "$log"
+  else
+    echo "FAIL  $name"
+    cat "$log"
+    rm -f "$log"
+    exit 1
+  fi
+}
+
+# Succeeds only when the pattern is in none of the given tracked or not-yet-committed files.
+# Prints file names only, so a hit never copies a secret into the CI log. -i ignores case.
+# This script, the lockfile (integrity hashes) and .spike/ scratch folders are never searched.
+absent() {
+  local flags=-lIE status=0
+  if [[ $1 == -i ]]; then
+    flags=-ilIE
+    shift
+  fi
+  local pattern=$1
+  shift
+  git grep --untracked "$flags" -e "$pattern" -- "$@" \
+    ':!scripts/verify' ':!package-lock.json' ':(exclude,glob)**/.spike/**' || status=$?
+  [[ $status -eq 1 ]] # 0 = found, 1 = not found, anything else = git failed
+}
+
+# INV-1: a workflow line that starts Playwright must leave out the hero specs, which run PR code.
+hero_specs_stay_out_of_ci() {
+  ! grep -HnE 'playwright test|test:e2e' .github/workflows/*.yml | grep -vF -- '--grep-invert @hero'
+}
+
+# The map: no file longer than about 300 lines. Fixtures are data and are not counted.
+short_files() {
+  local file status=0
+  while IFS= read -r -d '' file; do
+    if [[ -f $file ]] && (($(wc -l <"$file") > 300)); then
+      echo "$file"
+      status=1
+    fi
+  done < <(git ls-files -z --cached --others --exclude-standard -- \
+    '*.ts' '*.tsx' '*.mjs' '*.cjs' '*.css' '*.html' scripts/verify \
+    ':(exclude,glob)**/fixtures/**' ':(exclude,glob)**/.spike/**')
+  return $status
+}
+
+# INV-3 is part of the typecheck: packages/tsconfig.json compiles the pure core with no DOM
+# library and no Node types, so fetch, document, window, XMLHttpRequest and process fail there.
+step "typecheck" npm run --silent typecheck
+step "test" npm run --silent test
+step "lint:deps" npm run --silent lint:deps
+step "build web" npm run --silent build
+step "scan-bundle self-test" node scripts/scan-bundle.mjs --self-test
+step "scan-bundle web/dist (AC-21)" node scripts/scan-bundle.mjs web/dist
+
+# INV-1: PR code is text everywhere except in the sandbox. Fixtures hold PR-like code as data.
+quote="[\"'\`]"
+step "INV-1 no eval, new Function, node:vm or import(variable) outside web/sandbox" absent \
+  "(^|[^A-Za-z0-9_\$.])(eval\\(|import\\([^\"'\`])|new Function([^A-Za-z0-9_\$]|\$)|node:vm|${quote}vm${quote}" \
+  api packages server web scripts e2e '*.config.*' ':!web/sandbox' ':(exclude,glob)**/fixtures/**'
+step "INV-1 CI never runs the hero specs" hero_specs_stay_out_of_ci
+
+# INV-7: a VITE_ variable is inlined into the bundle, so none may be named like a secret.
+# Checked in the sources: the built bundle no longer carries the variable's name.
+step "INV-7 no secret-named VITE_ variable" absent 'VITE_[A-Z0-9_]*(KEY|SECRET|TOKEN)' \
+  web packages server api e2e .github vercel.json .env.example
+# INV-7: model keys, private key blocks, GitHub tokens, a filled-in secret variable.
+step "INV-7 no secrets in tracked files" absent \
+  'sk-ant-[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,}|(ANTHROPIC_API_KEY|GITHUB_TOKEN|VERCEL_TOKEN)=[A-Za-z0-9_+/-]{8,}' \
+  .
+
+# INV-11: the product never judges the code or its author.
+step "INV-11 tone: no bug, broken, wrong, fault, blame in the UI" absent -i \
+  '(^|[^a-z])(bugs?|broken|wrong|faults?|blame[sd]?)([^a-z]|$)' web/src web/index.html packages/screen
+
+# INV-14: port 3000 is never used.
+step "INV-14 no port 3000 in config" absent '(^|[^0-9])3000([^0-9]|$)' \
+  '*package.json' vercel.json '*.config.*' server/dev.ts .github
+step "INV-14 no vercel dev, no :3000 in code" absent 'vercel dev|:3000([^0-9]|$)' \
+  web server api packages e2e scripts '*package.json'
+
+step "no file over 300 lines" short_files
+
+echo "verify: all steps passed"
