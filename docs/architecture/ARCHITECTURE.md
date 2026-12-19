@@ -29,11 +29,12 @@ web/                      Vite + React
   src/sandbox/         B  the Executor over the sandbox frame: message protocol, timeouts, Worker restarts
   sandbox/             B  sandbox.html (inline shim, strict policy) and the Worker runtime: frozen clock, seeded random, traps
   src/pipeline/        C  one analysis from link to verdict: stages, store, gallery mode, tools for Query and Mutation
-  src/views/           D  OpenUI React components for packages/screen: table, calendar, two lists, string diff, cells, tree, console
+  src/views/           D  OpenUI React components for packages/screen: table, calendar, two lists, string diff, cells, tree, console;
+                          library.tsx adapts them to react-lang's Renderer
   src/screens/         D  landing with gallery, analysis page, verdict line, flag sheet, all states
   src/flag/            D  pure: a group → comment text and failing test (template, no model)
   src/styles/          D  colour tokens, type, the two-tracks motif
-  public/gallery/      C  one JSON per hero PR: snapshot with pinned SHAs + recorded model steps
+  public/gallery/      C  one JSON per hero PR: snapshot with pinned SHAs + recorded model steps; _index.json: the tiles
 e2e/engine/            B  hero specs (@hero, never in CI), sandbox, determinism, limits
 e2e/ui/                D  screens, console, flag, axe at three widths
 e2e/fixtures/          B  our own fixture PR (old and new files) and recorded GitHub JSON

@@ -6,12 +6,14 @@
 
 | Name | Shape |
 |---|---|
-| `start(ref: PrRef, mode: 'live' \| { gallery: GalleryFile })` | `Analysis { subscribe(listener) → unsubscribe, tools, recording(), cancel() }`. `subscribe` calls at once with the current state, then on every change |
+| `start(ref: PrRef, mode: 'live' \| { gallery: GalleryFile })` | `Analysis { subscribe(listener) → unsubscribe, tools, recording(), dismissFlag(), cancel() }`. `subscribe` calls at once with the current state, then on every change; `dismissFlag()` sets `flagged` back to null when the flag sheet closes |
 | `AnalysisState` | `{ stage, snapshot?, functions: FunctionState[], verdict?, error?, notice?, flagged }` |
 | `FunctionState` | `{ pair, progress?, report?, labels, screen: { text, streaming, source: 'model' \| 'default' } \| null, intended, resolved }` |
 | `Verdict` | `{ changes, described, unsaid, intended, notChecked, inputs, found, ran, cannotRun, notAnalysed }` |
 | `tools` | the Renderer's `toolProvider`: `group`, `probe`, `mark_intended`, `flag` (see `docs/modules/screen.md`) |
 | `loadGallery(slug)` | `/gallery/<slug>.json`, checked with `galleryFileSchema` |
+| `loadGalleryIndex(fetch?)` | `/gallery/_index.json`, checked with `galleryIndexSchema`: `GalleryTile[]`; `[]` when there is none (not found, not JSON, no answer) |
+| `parsePrUrl`, `functionBrief` | re-exported for the screens: the GitHub module's link parser, and the brief `defaultScreen` takes |
 | `PR_LIMITS` | 12 functions run, 60 s per pull request, 200 ms per call |
 
 ## Behaviour
@@ -25,4 +27,4 @@
 
 ## Adapters
 
-`createPipeline(adapters)` (in `analyse.ts`) takes `loadSnapshot`, `reader`, `build`, `createExecutor` (the outlines of `web/src/github`, `bundle`, `sandbox`), `fetch` and `now`. `adapters.ts` wires the real ones; until stream B's modules are merged it holds placeholders that reject, so `start` ends in `failed` with that message. Tests run the whole path on the core's heroes with `localExecutor` and a stand-in server.
+`createPipeline(adapters)` (in `analyse.ts`) takes `loadSnapshot`, `reader`, `build`, `createExecutor` (the outlines of `web/src/github`, `bundle`, `sandbox`), `fetch` and `now`. `adapters.ts` wires the real ones. Tests run the whole path on the core's heroes with `localExecutor` and a stand-in server.

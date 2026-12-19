@@ -10,7 +10,7 @@
 |---|---|
 | `briefs.ts` | `LIMITS`, `nameSchema`, `shaSchema`, `prRefSchema`, `ParamBrief`, `functionBriefSchema` / `FunctionBrief`, `groupBriefSchema` / `GroupBrief`, `prTextSchema` / `PrText`, `labelSchema` / `Label` |
 | `routes.ts` | `planRequestSchema` / `PlanRequest`, `planResponseSchema` / `PlanResponse`, `labelsRequestSchema` / `LabelsRequest`, `labelsResponseSchema` / `LabelsResponse`, `screenRequestSchema` / `ScreenRequest`, `screenEventSchema` / `ScreenEvent`, `ErrorCode`, `ERROR_STATUS`, `errorBodySchema` / `ErrorBody`, `healthSchema` / `Health`, `pullsProxySchema`, `compareProxySchema` |
-| `gallery.ts` | `ENGINE_VERSION`, `StepRequests`, `Step`, `stepAnswerSchemas`, `StepAnswer<S>`, `stepKey(step, request)`, `galleryFileSchema` / `GalleryFile` |
+| `gallery.ts` | `ENGINE_VERSION`, `StepRequests`, `Step`, `stepAnswerSchemas`, `StepAnswer<S>`, `stepKey(step, request)`, `galleryFileSchema` / `GalleryFile`, `galleryTileSchema` / `GalleryTile`, `galleryIndexSchema` |
 
 ## Shapes
 
@@ -31,4 +31,4 @@
 
 ## Step key and gallery
 
-`stepKey(step, request)` is the SHA-256 (lowercase hex) of the canonical JSON (keys sorted, `undefined` left out) of `{ engine: ENGINE_VERSION, step, request }`. It is async (Web Crypto) and the same in the browser and on the server. `StepAnswer<S>` is what is stored for a step, in the server memo and in a gallery file: `{ plans }`, `{ labels }`, or `{ text }` (the screen program). A gallery file `web/public/gallery/<slug>.json` is `{ slug, snapshot: PrSnapshot, recordedAt, model, engine, steps: Record<stepKey, StepAnswer> }`.
+`stepKey(step, request)` is the SHA-256 (lowercase hex) of the canonical JSON (keys sorted, `undefined` left out) of `{ engine: ENGINE_VERSION, step, request }`. It is async (Web Crypto) and the same in the browser and on the server. `StepAnswer<S>` is what is stored for a step, in the server memo and in a gallery file: `{ plans }`, `{ labels }`, or `{ text }` (the screen program). A gallery file `web/public/gallery/<slug>.json` is `{ slug, snapshot: PrSnapshot, recordedAt, model, engine, steps: Record<stepKey, StepAnswer> }`. A slug is `[a-z0-9-]{1,60}`. The index `web/public/gallery/_index.json` (no slug has an underscore) is a list of tiles `{ slug, ref, title, author, fn, verdict: { changes, described, unsaid } }`, one per file; `scripts/record-gallery` writes the file and puts its tile into the index (same slug replaced).
