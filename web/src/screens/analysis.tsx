@@ -117,6 +117,8 @@ export function AnalysisPage({ pr, fn, start }: { pr: PrRef; fn: string | null; 
 
   const selected = pick(state.functions, fn);
   const done = state.stage === "done";
+  const notice = state.notice && <Notice notice={state.notice} />;
+  const verdict = !state.error && state.verdict && state.functions.length > 0 ? state.verdict : null;
   return (
     <div className="analysis page">
       <RouteLink route={{ pr: null, fn: null }} className="back faint">
@@ -124,16 +126,19 @@ export function AnalysisPage({ pr, fn, start }: { pr: PrRef; fn: string | null; 
       </RouteLink>
       <PrHeader pr={pr} snapshot={state.snapshot} stopped={state.error !== undefined} />
       {state.error ? (
-        <Stopped error={state.error} retry={() => {
+        <Stopped
+          error={state.error}
+          retry={() => {
             setState(FRESH);
             setAttempt((a) => a + 1);
-          }} />
-      ) : state.verdict ? (
-        state.functions.length > 0 && <VerdictLine verdict={state.verdict} />
+          }}
+        />
+      ) : verdict ? (
+        <VerdictLine verdict={verdict}>{notice}</VerdictLine>
       ) : (
-        !done && <Progress state={state} />
+        !state.verdict && !done && <Progress state={state} />
       )}
-      {state.notice && <Notice notice={state.notice} />}
+      {!verdict && notice}
       {done && state.functions.length === 0 && <NothingToRun />}
       {selected && analysis && (
         <div className="analysis-body">

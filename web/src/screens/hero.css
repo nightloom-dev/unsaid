@@ -1,0 +1,58 @@
+/* The landing hero on a wide screen: the question and the link on the left, what a run gives on the right. */
+.hero-aside {
+  display: none;
+}
+
+@media (min-width: 64rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 21rem);
+    column-gap: var(--s7);
+  }
+
+  .hero > * {
+    grid-column: 1;
+  }
+
+  .hero > .hero-tracks {
+    grid-column: 1 / -1;
+  }
+
+  .hero > .hero-aside {
+    display: grid;
+    grid-column: 2;
+    grid-row: 2 / span 3;
+    align-self: end;
+    gap: var(--s4);
+    padding: var(--s5);
+    border: 1px solid var(--line);
+    border-radius: var(--r3);
+    background: var(--bg-raised);
+  }
+}
+
+.hero-aside h2 {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.hero-aside ul {
+  display: grid;
+  gap: var(--s4);
+}
+
+.hero-aside li {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-start;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+
+.hero-aside li > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}

@@ -1,5 +1,6 @@
 // The verdict line (the largest thing on the page) and, until it exists, the stage progress with live counters.
 import { Check } from "lucide-react";
+import type { ReactNode } from "react";
 import { RunTracks } from "../styles/tracks.tsx";
 import { formatCount } from "../views/index.ts";
 import type { AnalysisState, Stage } from "../pipeline/index.ts";
@@ -64,7 +65,8 @@ export function Progress({ state }: { state: AnalysisState }) {
   );
 }
 
-export function VerdictLine({ verdict: v }: { verdict: NonNullable<AnalysisState["verdict"]> }) {
+/** `children`: a notice about the run (a model step that did not answer), shown beside the line. */
+export function VerdictLine({ verdict: v, children }: { verdict: NonNullable<AnalysisState["verdict"]>; children?: ReactNode }) {
   const extra: [number, string][] = [
     [v.intended, "intended"],
     [v.notChecked, "not checked"],
@@ -108,6 +110,7 @@ export function VerdictLine({ verdict: v }: { verdict: NonNullable<AnalysisState
           <span className="num">{formatCount(v.inputs)}</span> inputs checked
         </li>
       </ul>
+      {children}
     </section>
   );
 }

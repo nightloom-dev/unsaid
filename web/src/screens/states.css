@@ -55,3 +55,25 @@
   margin-bottom: var(--s1);
   font-weight: 600;
 }
+
+/* Beside the verdict on a wide screen, under it on a narrow one. */
+.verdict > .notice {
+  margin-bottom: 0;
+}
+
+@media (min-width: 64rem) {
+  .verdict:has(> .notice) {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 26rem);
+    column-gap: var(--s6);
+  }
+
+  .verdict:has(> .notice) > * {
+    grid-column: 1;
+  }
+
+  .verdict > .notice {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+}

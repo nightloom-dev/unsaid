@@ -68,8 +68,22 @@
     color: var(--text-faint);
   }
 
-  .ba-table tr > :last-child {
+  /* The input across the top, main and PR side by side under it: a row of short values stays short. */
+  .ba-table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ba-table th {
+    grid-column: 1 / -1;
+  }
+
+  .ba-table td {
     border-bottom: 0;
+  }
+
+  .ba-table td + td {
+    border-left: 1px solid var(--line);
   }
 }
 

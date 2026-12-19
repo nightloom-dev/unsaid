@@ -1,5 +1,5 @@
 // Landing: the question, the link field, the gallery of examples, how it works and its limits.
-import { ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowRight, ExternalLink, Quote, Split, Terminal } from "lucide-react";
 import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { HeroTracks } from "../styles/tracks.tsx";
@@ -22,6 +22,13 @@ const LIMITS = [
   "Packages load at the lowest version their range allows, not the lockfile's.",
   "Time zone and locale are your browser's; both are printed with every run.",
   "No change on a thousand inputs is evidence, not proof.",
+];
+
+/** What one run gives, beside the question on a wide screen. "How it works" below says the same at every width. */
+const GIVES = [
+  { Icon: Split, text: "Every change in behaviour, grouped, with the smallest input that shows it." },
+  { Icon: Quote, text: "Each change next to what the pull request text says about it: described or unsaid." },
+  { Icon: Terminal, text: "A console that runs your own input on both versions." },
 ];
 
 function LinkForm() {
@@ -109,6 +116,17 @@ export function Landing({ gallery }: { gallery: GalleryTile[] }) {
           on many generated inputs, and shows every change in behaviour next to what the pull request says about it.
         </p>
         <LinkForm />
+        <aside className="hero-aside" aria-labelledby="hero-aside-title">
+          <h2 id="hero-aside-title">What a run gives you</h2>
+          <ul>
+            {GIVES.map(({ Icon, text }) => (
+              <li key={text}>
+                <Icon size={18} aria-hidden="true" />
+                {text}
+              </li>
+            ))}
+          </ul>
+        </aside>
         <HeroTracks />
       </section>
       {gallery.length > 0 && (

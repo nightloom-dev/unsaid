@@ -64,3 +64,10 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* On a phone the sheet scrolls as one page: no box that scrolls inside it. */
+@media (max-width: 40rem) {
+  .sheet pre {
+    max-height: none;
+  }
+}
