@@ -21,7 +21,7 @@ type Answer = { status: number; body?: unknown; headers?: Record<string, string>
 /** A fake `fetch` that logs every request and answers by URL. */
 function fake(answer: (url: string) => Answer) {
   const log: { method: string; url: string }[] = [];
-  const fetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
     log.push({ method: init?.method ?? 'GET', url });
     const { status, body, headers } = answer(url);

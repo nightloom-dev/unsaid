@@ -51,8 +51,9 @@ export async function start(page: Page, sides: Sides, path: string, exports: str
 }
 
 /** One `Executor.call` of `window.exec` for an export of `path`. */
-export function call(page: Page, side: Side, path: string, name: string, batch: Encoded[][]): Promise<Outcome[]> {
-  return page.evaluate(({ side, id, batch }) => window.exec!.call(side, id, batch), { side, id: `${path}#${name}`, batch });
+export async function call(page: Page, side: Side, path: string, name: string, batch: unknown[][]): Promise<Outcome[]> {
+  const args: { side: Side; id: string; batch: unknown } = { side, id: `${path}#${name}`, batch };
+  return (await page.evaluate((a) => window.exec!.call(a.side, a.id, a.batch as Encoded[][]) as Promise<unknown>, args)) as Outcome[];
 }
 
 /** The same file on both sides. */

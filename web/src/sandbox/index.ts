@@ -10,18 +10,9 @@ import { RUN_ENV, START_MS } from '../../sandbox/env.ts';
 import FRAME from '../../sandbox/frame.js?raw';
 import type { WorkerMessage } from '../../sandbox/runtime.ts';
 import type { Built } from '../bundle/index.ts';
+import { frameDocument } from './csp.ts';
 
-/** The policy of the sandbox frame for a frame script with this base64 SHA-256. Blob Workers inherit it. */
-export function frameCsp(scriptHash: string): string {
-  return `default-src 'none'; script-src 'sha256-${scriptHash}'; worker-src blob:`;
-}
-
-/** The whole frame document. Its policy comes first, before any script. */
-export async function frameDocument(): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(FRAME));
-  const hash = btoa(String.fromCharCode(...new Uint8Array(digest)));
-  return `<!doctype html><meta http-equiv="Content-Security-Policy" content="${frameCsp(hash)}"><script>${FRAME}</script>`;
-}
+export { frameCsp } from './csp.ts';
 
 type Reply = { id: number; outcomes?: Outcome[] } & Partial<Extract<WorkerMessage, { ready: true }>>;
 
@@ -39,7 +30,7 @@ export async function createExecutor(old: Built, next: Built, pairs: FunctionPai
   iframe.title = 'Unsaid sandbox';
   iframe.tabIndex = -1;
   iframe.style.display = 'none';
-  iframe.srcdoc = await frameDocument();
+  iframe.srcdoc = await frameDocument(FRAME);
 
   const { port1, port2 } = new MessageChannel();
   const pending = new Map<number, { resolve: (reply: Reply) => void; reject: (error: Error) => void }>();

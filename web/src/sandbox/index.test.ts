@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { frameCsp, frameDocument } from './index.ts';
+import { frameCsp, frameDocument } from './csp.ts';
 
 describe('sandbox frame policy (INV-2)', () => {
   it('allows nothing but the frame script by hash and blob: Workers', () => {
@@ -10,10 +11,11 @@ describe('sandbox frame policy (INV-2)', () => {
   });
 
   it('puts the policy before the only script, and the hash matches that script', async () => {
-    const doc = await frameDocument();
+    const frame = readFileSync(new URL('../../sandbox/frame.js', import.meta.url), 'utf8');
+    expect(frame).not.toMatch(/<\/script/i);
+    const doc = await frameDocument(frame);
     const [, hash, script] = /^<!doctype html><meta http-equiv="Content-Security-Policy" content="[^"]*'sha256-([^']+)'[^"]*"><script>([\s\S]*)<\/script>$/.exec(doc) ?? [];
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(script));
-    expect(hash).toBe(btoa(String.fromCharCode(...new Uint8Array(digest))));
-    expect(script).not.toMatch(/<\/script/i);
+    expect(script).toBe(frame);
+    expect(hash).toBe(Buffer.from(await crypto.subtle.digest('SHA-256', Buffer.from(frame))).toString('base64'));
   });
 });

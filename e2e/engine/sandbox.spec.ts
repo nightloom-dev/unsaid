@@ -52,7 +52,7 @@ test('the sandbox has no network: every API is cut off and nothing reaches the s
     blocked('network', 'WebSocket'),
     blocked('network', 'EventSource'),
     blocked('network', 'importScripts'),
-    blocked('network', 'import()'),
+    blocked('network', 'dynamic import'),
   ]);
   await page.waitForTimeout(500);
   expect([hits, sockets]).toStrictEqual([[], []]);
