@@ -1,0 +1,34 @@
+[
+  {
+    "slug": "csv-split-quotes",
+    "ref": {
+      "owner": "WxboySuper",
+      "repo": "Graphical-Forecast-Creator",
+      "number": 930
+    },
+    "title": "⚡ Bolt: Regex CSV split optimization",
+    "author": "google-labs-jules[bot]",
+    "fn": "splitCsvLine",
+    "verdict": {
+      "changes": 2,
+      "described": 0,
+      "unsaid": 2
+    }
+  },
+  {
+    "slug": "image-brightness-rounding",
+    "ref": {
+      "owner": "cross-org",
+      "repo": "image",
+      "number": 74
+    },
+    "title": "Optimize hot paths in image processing with lookup tables and vectorized operations",
+    "author": "Copilot",
+    "fn": "adjustBrightness",
+    "verdict": {
+      "changes": 14,
+      "described": 0,
+      "unsaid": 14
+    }
+  }
+]

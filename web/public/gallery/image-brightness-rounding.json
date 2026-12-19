@@ -1,0 +1,527 @@
+{
+  "slug": "image-brightness-rounding",
+  "snapshot": {
+    "ref": {
+      "owner": "cross-org",
+      "repo": "image",
+      "number": 74
+    },
+    "url": "https://github.com/cross-org/image/pull/74",
+    "title": "Optimize hot paths in image processing with lookup tables and vectorized operations",
+    "body": "## Performance Optimization Implementation - All Review Feedback Addressed\n\n- [x] Analyze performance-critical areas in the codebase\n- [x] Optimize resize operations (resizeNearest, resizeBilinear, resizeBicubic)\n  - [x] Use bitwise operations for fast floor in resizeNearest\n  - [x] Pre-compute values and unroll channel loop in resizeBilinear\n  - [x] Reduce redundant calculations in tight loops\n- [x] Optimize image processing filters\n  - [x] Use lookup tables (LUT) for adjustBrightness, adjustContrast, adjustExposure\n  - [x] Optimize rotation and flip operations with Uint32Array and batch copying\n  - [x] Optimize crop operation with row-based batch copying\n  - [x] Optimize flipVertical with row-based batch copying\n- [x] Optimize composite operation\n  - [x] Pre-compute row offsets to reduce calculations in inner loops\n  - [x] Use bitwise operations for fast rounding\n  - [x] Skip fully transparent pixels early\n- [x] Optimize Gaussian blur\n  - [x] Pre-compute width/height bounds\n  - [x] Use conditional expressions instead of Math.min/max in hot loop\n  - [x] Use bitwise operations for fast rounding\n- [x] Address all code review feedback\n  - [x] Remove unrelated comment from LZW (comment ID 2615890285)\n  - [x] Revert alpha calculation to original order for precision (comment ID 2615890301)\n  - [x] Add endianness detection and fallback for Uint32Array operations (comments 2615890311, 2615890313)\n  - [x] Use Math.round instead of bitwise operations for contrast LUT (comment ID 2615890315)\n  - [x] Use epsilon threshold (0.001) to prevent division by near-zero values (comment ID 2615890318)\n- [x] Run full test suite - all 476 tests pass\n- [x] Update CHANGELOG.md with performance improvements\n\n### Summary of All Changes:\n\n**Performance Optimizations:**\n1. **Resize Operations**: Bitwise floor, loop unrolling, pre-computed values\n2. **Color Adjustments**: Lookup tables for brightness, contrast, exposure\n3. **Transformations**: Uint32Array views with endianness detection, batch copying\n4. **Composite**: Pre-computed offsets, early exit, epsilon threshold\n5. **Blur**: Pre-computed bounds, conditional expressions\n\n**Code Quality & Correctness:**\n1. Alpha calculation uses original order for floating-point precision\n2. Endianness detection with fallback to byte-by-byte operations on big-endian systems\n3. Epsilon threshold (0.001) prevents numerical instability\n4. Math.round for clarity and correctness\n5. Removed unrelated comments\n\nAll optimizations maintain 100% test compatibility and handle edge cases robustly across different system architectures.\n\n<!-- START COPILOT CODING AGENT SUFFIX -->\n\n\n\n<!-- START COPILOT ORIGINAL PROMPT -->\n\n\n\n<details>\n\n<summary>Original prompt</summary>\n\n> Review code for performance optimizations. Only make changes with noticeable performance improvements.\n\n\n</details>\n\n\n\n<!-- START COPILOT CODING AGENT TIPS -->\n---\n\n💡 You can make Copilot smarter by setting up custom instructions, customizing its development environment and configuring Model Context Protocol (MCP) servers. Learn more [Copilot coding agent tips](https://gh.io/copilot-coding-agent-tips) in the docs.",
+    "author": "Copilot",
+    "merged": true,
+    "oldSha": "d49c6bdde32e29f601799be2a1a3e1e7d6621eab",
+    "newSha": "c7efc56de47bf778b53d0e9e46ecb3404fb9b0af",
+    "commits": [
+      {
+        "sha": "f95d05fcc9701ba28eaa1102f9367c4a03db596a",
+        "message": "Initial plan"
+      },
+      {
+        "sha": "4dae436fb92fb0b1db8cae00b5e5eb864b1e00f2",
+        "message": "Optimize image processing operations for better performance\n\nCo-authored-by: Hexagon <419737+Hexagon@users.noreply.github.com>"
+      },
+      {
+        "sha": "a2adc7c370b0c08de8a92624ec5996dd515aee09",
+        "message": "Add performance optimizations for composite, blur, and LZW operations\n\nCo-authored-by: Hexagon <419737+Hexagon@users.noreply.github.com>"
+      },
+      {
+        "sha": "b02b17fe57792663f5eb818a7a2004856afdbb7d",
+        "message": "Format CHANGELOG.md"
+      },
+      {
+        "sha": "0054eef7872e5c0d98bbca96224abdcd785d5bea",
+        "message": "Address code review feedback: improve comments and documentation\n\nCo-authored-by: Hexagon <419737+Hexagon@users.noreply.github.com>"
+      },
+      {
+        "sha": "22275f5be46fe561c5c0defe7860c4b8b6b4af83",
+        "message": "Update src/utils/image_processing.ts\n\nCo-authored-by: Copilot <175728472+Copilot@users.noreply.github.com>"
+      },
+      {
+        "sha": "08f08a388a35fb6b801f5fa32a1e5940654fe0ed",
+        "message": "Update src/utils/image_processing.ts\n\nCo-authored-by: Copilot <175728472+Copilot@users.noreply.github.com>"
+      },
+      {
+        "sha": "d8bbc875c4f78939e398ff2fb9223363cf7653d4",
+        "message": "Update src/utils/image_processing.ts\n\nCo-authored-by: Copilot <175728472+Copilot@users.noreply.github.com>"
+      },
+      {
+        "sha": "c7efc56de47bf778b53d0e9e46ecb3404fb9b0af",
+        "message": "Address code review feedback: add endianness detection and remove unrelated comment\n\nCo-authored-by: Hexagon <419737+Hexagon@users.noreply.github.com>"
+      }
+    ],
+    "files": [
+      {
+        "path": "CHANGELOG.md",
+        "status": "modified"
+      },
+      {
+        "path": "src/utils/image_processing.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/utils/resize.ts",
+        "status": "modified"
+      }
+    ]
+  },
+  "recordedAt": "2026-12-19T19:06:45.138Z",
+  "model": "claude-sonnet-5-5",
+  "engine": "unsaid-2026-12-19",
+  "steps": {
+    "1cf083a7f566cb959829defe98d887ec9c56a96f39280b3196229235357232ed": {
+      "plans": [
+        [
+          {
+            "param": "data",
+            "specs": [
+              {
+                "id": "data:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "bytes",
+                  "type": "Uint8Array",
+                  "minLength": 0,
+                  "maxLength": 32
+                }
+              }
+            ]
+          },
+          {
+            "param": "amount",
+            "specs": [
+              {
+                "id": "amount:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "float",
+                  "min": -1.2,
+                  "max": 1.2,
+                  "decimals": 4
+                }
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "param": "amount",
+            "specs": [
+              {
+                "id": "amount:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "float",
+                  "min": -1.2,
+                  "max": 1.2,
+                  "decimals": 3
+                }
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "param": "amount",
+            "specs": [
+              {
+                "id": "amount:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "float",
+                  "min": -4,
+                  "max": 4,
+                  "decimals": 3
+                }
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "param": "x",
+            "specs": [
+              {
+                "id": "x:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "integer",
+                  "min": -4,
+                  "max": 4
+                }
+              }
+            ]
+          },
+          {
+            "param": "opacity",
+            "specs": [
+              {
+                "id": "opacity:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "float",
+                  "min": -0.5,
+                  "max": 1.5,
+                  "decimals": 4
+                }
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "param": "x",
+            "specs": [
+              {
+                "id": "x:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "integer",
+                  "min": -3,
+                  "max": 6
+                }
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "param": "width",
+            "specs": [
+              {
+                "id": "width:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "integer",
+                  "min": 0,
+                  "max": 5
+                }
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "0ba2b49aca856a38d5ea104e03076610ccbe15f2f55d2ec005d46699e507ea22": {
+      "plans": [
+        [
+          {
+            "param": "data",
+            "specs": [
+              {
+                "id": "data:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "bytes",
+                  "type": "Uint8Array",
+                  "minLength": 16,
+                  "maxLength": 16
+                }
+              }
+            ]
+          },
+          {
+            "param": "width",
+            "specs": [
+              {
+                "id": "width:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "integer",
+                  "min": 0,
+                  "max": 4
+                }
+              }
+            ]
+          },
+          {
+            "param": "height",
+            "specs": [
+              {
+                "id": "height:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "integer",
+                  "min": 0,
+                  "max": 4
+                }
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "param": "data",
+            "specs": [
+              {
+                "id": "data:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "bytes",
+                  "type": "Uint8Array",
+                  "minLength": 36,
+                  "maxLength": 36
+                }
+              }
+            ]
+          },
+          {
+            "param": "width",
+            "specs": [
+              {
+                "id": "width:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "integer",
+                  "min": 1,
+                  "max": 3
+                }
+              }
+            ]
+          },
+          {
+            "param": "height",
+            "specs": [
+              {
+                "id": "height:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "integer",
+                  "min": 1,
+                  "max": 3
+                }
+              }
+            ]
+          },
+          {
+            "param": "radius",
+            "specs": [
+              {
+                "id": "radius:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "float",
+                  "min": -1,
+                  "max": 4,
+                  "decimals": 1
+                }
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "param": "data",
+            "specs": [
+              {
+                "id": "data:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "bytes",
+                  "type": "Uint8Array",
+                  "minLength": 16,
+                  "maxLength": 16
+                }
+              }
+            ]
+          },
+          {
+            "param": "width",
+            "specs": [
+              {
+                "id": "width:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "integer",
+                  "min": 0,
+                  "max": 4
+                }
+              }
+            ]
+          },
+          {
+            "param": "height",
+            "specs": [
+              {
+                "id": "height:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "integer",
+                  "min": 0,
+                  "max": 4
+                }
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "param": "src",
+            "specs": [
+              {
+                "id": "src:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "bytes",
+                  "type": "Uint8Array",
+                  "minLength": 36,
+                  "maxLength": 36
+                }
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "param": "src",
+            "specs": [
+              {
+                "id": "src:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "bytes",
+                  "type": "Uint8Array",
+                  "minLength": 36,
+                  "maxLength": 36
+                }
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "8cbf08b4a3e51f009e73b515293aa6a4823a7ccb01f833ac3be529de31abd0ac": {
+      "labels": [
+        {
+          "groupId": "aa560697",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "a2ccc7fc",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "2e9ca8e1",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "ea7ef51b",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "2ddd5945",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "016809f4",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "839aec04",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "87c6ae26",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "6b8820ac",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "337c8ff1",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "fa81e97b",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "652b7a1d",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "77394ca8",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "450f55ba",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        }
+      ]
+    },
+    "51d192dd4d0b55e98a328e76fb828e6db682eb8b9e177dc3675cf984b0ce3bca": {
+      "text": "root = FunctionScreen(\"src/utils/image_processing.ts#adjustBrightness\", [card1, note1, console])\ng1 = Query(\"group\", {id: \"aa560697\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"aa560697\"})\nf1 = Mutation(\"flag\", {group: \"aa560697\"})\ncard1 = GroupCard(g1, \"Brightness values with a fractional shift are rounded instead of cut off\", BeforeAfterTable(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\nnote1 = Note(\"Pixel values can differ by one step when the brightness amount gives a fraction.\")\n$data = null\n$amount = null\nprobe = Query(\"probe\", {fn: \"src/utils/image_processing.ts#adjustBrightness\", args: [$data, $amount]}, {})\nconsole = Console(\"src/utils/image_processing.ts#adjustBrightness\", [JsonInput(\"data\", $data), NumberInput(\"amount\", $amount)], probe)"
+    },
+    "0baddd837e0523583dc26a11bf47b696c43b72309876bc6ea9dfd894fe49dde1": {
+      "text": "root = FunctionScreen(\"src/utils/image_processing.ts#flipHorizontal\", [card1, card2, note1, console])\ng1 = Query(\"group\", {id: \"016809f4\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"016809f4\"})\nf1 = Mutation(\"flag\", {group: \"016809f4\"})\ncard1 = GroupCard(g1, \"Inputs that timed out before now stop with a range error\", ValueDiff(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\ng2 = Query(\"group\", {id: \"839aec04\"})\ng2 = Query(\"group\", {id: \"839aec04\"}, {})\ni2 = Mutation(\"mark_intended\", {group: \"839aec04\"})\nf2 = Mutation(\"flag\", {group: \"839aec04\"})\ncard2 = GroupCard(g2, \"Empty data with a nonzero size returned a result before, now throws\", ValueDiff(g2), Action([@Run(i2), @Run(g2)]), @Run(f2))\nnote1 = Note(\"Both changes are described as range errors from the new pixel view.\")\n$data = null\n$width = null\n$height = null\nprobe = Query(\"probe\", {fn: \"src/utils/image_processing.ts#flipHorizontal\", args: [$data, $width, $height]}, {})\nconsole = Console(\"src/utils/image_processing.ts#flipHorizontal\", [JsonInput(\"data\", $data), NumberInput(\"width\", $width), NumberInput(\"height\", $height)], probe)"
+    },
+    "efd96108cefc3360cc9507729b8e5e063b7bbfd232c5bbfcfad8c4077cccbb9e": {
+      "text": "root = FunctionScreen(\"src/utils/image_processing.ts#rotate180\", [card1, card2, note1, console])\ng1 = Query(\"group\", {id: \"fa81e97b\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"fa81e97b\"})\nf1 = Mutation(\"flag\", {group: \"fa81e97b\"})\ncard1 = GroupCard(g1, \"Empty images with a size of zero no longer time out, they return data\", ValueDiff(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\ng2 = Query(\"group\", {id: \"652b7a1d\"})\ng2 = Query(\"group\", {id: \"652b7a1d\"}, {})\ni2 = Mutation(\"mark_intended\", {group: \"652b7a1d\"})\nf2 = Mutation(\"flag\", {group: \"652b7a1d\"})\ncard2 = GroupCard(g2, \"Negative sizes now throw a range error instead of returning empty data\", ValueDiff(g2), Action([@Run(i2), @Run(g2)]), @Run(f2))\nnote1 = Note(\"Both changes appear for inputs with unusual sizes.\")\n$data = null\n$width = null\n$height = null\nprobe = Query(\"probe\", {fn: \"src/utils/image_processing.ts#rotate180\", args: [$data, $width, $height]}, {})\nconsole = Console(\"src/utils/image_processing.ts#rotate180\", [JsonInput(\"data\", $data), NumberInput(\"width\", $width), NumberInput(\"height\", $height)], probe)"
+    },
+    "d5861c6593080ed48b2196a8043e70dcc412c197b34d7acf28dc2f53cedda0d2": {
+      "text": "root = FunctionScreen(\"src/utils/image_processing.ts#gaussianBlur\", [card1, note1, console])\ng1 = Query(\"group\", {id: \"337c8ff1\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"337c8ff1\"})\nf1 = Mutation(\"flag\", {group: \"337c8ff1\"})\ncard1 = GroupCard(g1, \"Some pixel values changed after blurring, as described by the rounding\", ValueDiff(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\nnote1 = Note(\"Rounding of blurred pixel values is described differently in the new version.\")\n$data = null\n$width = null\n$height = null\n$radius = null\n$sigma = null\nprobe = Query(\"probe\", {fn: \"src/utils/image_processing.ts#gaussianBlur\", args: [$data, $width, $height, $radius, $sigma]}, {})\nconsole = Console(\"src/utils/image_processing.ts#gaussianBlur\", [JsonInput(\"data\", $data), NumberInput(\"width\", $width), NumberInput(\"height\", $height), NumberInput(\"radius\", $radius), NumberInput(\"sigma\", $sigma)], probe)"
+    },
+    "56c0f625248c585537e936265c4707b8a4c4a23382d05e0e17efb6620e3f6f63": {
+      "text": "root = FunctionScreen(\"src/utils/image_processing.ts#adjustExposure\", [card1, note1, console])\ng1 = Query(\"group\", {id: \"2e9ca8e1\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"2e9ca8e1\"})\nf1 = Mutation(\"flag\", {group: \"2e9ca8e1\"})\ncard1 = GroupCard(g1, \"Dimmed pixel values are rounded to nearest instead of truncated\", ValueDiff(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\nnote1 = Note(\"Only the color channels of darkened pixels described here changed.\")\n$data = null\n$amount = null\nprobe = Query(\"probe\", {fn: \"src/utils/image_processing.ts#adjustExposure\", args: [$data, $amount]}, {})\nconsole = Console(\"src/utils/image_processing.ts#adjustExposure\", [JsonInput(\"data\", $data), NumberInput(\"amount\", $amount)], probe)"
+    },
+    "95c3f97cf2874c3ca71f29063c3d8304142102b3744ba2fe84c025500e1fc2dd": {
+      "text": "root = FunctionScreen(\"src/utils/image_processing.ts#crop\", [card1, card2, note1, console])\ng1 = Query(\"group\", {id: \"ea7ef51b\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"ea7ef51b\"})\nf1 = Mutation(\"flag\", {group: \"ea7ef51b\"})\ncard1 = GroupCard(g1, \"Crops with a fractional height now throw instead of returning an image\", ValueDiff(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\ng2 = Query(\"group\", {id: \"2ddd5945\"}, {})\ni2 = Mutation(\"mark_intended\", {group: \"2ddd5945\"})\nf2 = Mutation(\"flag\", {group: \"2ddd5945\"})\ncard2 = GroupCard(g2, \"Pixel bytes changed for crops with a fractional start position\", ValueDiff(g2), Action([@Run(i2), @Run(g2)]), @Run(f2))\nnote1 = Note(\"Both groups involve inputs that are not whole numbers.\")\n$data = null\n$width = null\n$height = null\n$x = null\n$y = null\n$cropWidth = null\n$cropHeight = null\nprobe = Query(\"probe\", {fn: \"src/utils/image_processing.ts#crop\", args: [$data, $width, $height, $x, $y, $cropWidth, $cropHeight]}, {})\nconsole = Console(\"src/utils/image_processing.ts#crop\", [JsonInput(\"data\", $data), NumberInput(\"width\", $width), NumberInput(\"height\", $height), NumberInput(\"x\", $x), NumberInput(\"y\", $y), NumberInput(\"cropWidth\", $cropWidth), NumberInput(\"cropHeight\", $cropHeight)], probe)"
+    },
+    "315747aa3a62e82fbce9f41436c2a197d21b45a26ec564e605790cf86396c5d8": {
+      "text": "root = FunctionScreen(\"src/utils/image_processing.ts#flipVertical\", [card1, card2, note1, console])\ng1 = Query(\"group\", {id: \"87c6ae26\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"87c6ae26\"})\nf1 = Mutation(\"flag\", {group: \"87c6ae26\"})\ncard1 = GroupCard(g1, \"Some inputs with mismatched sizes now throw an error instead of returning\", ValueDiff(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\ng2 = Query(\"group\", {id: \"6b8820ac\"})\ni2 = Mutation(\"mark_intended\", {group: \"6b8820ac\"})\nf2 = Mutation(\"flag\", {group: \"6b8820ac\"})\ncard2 = GroupCard(g2, \"Fractional widths now give different bytes in the result\", ValueDiff(g2), Action([@Run(i2), @Run(g2)]), @Run(f2))\nnote1 = Note(\"Inputs whose size does not match the described image are the ones that changed.\")\n$data = null\n$width = null\n$height = null\nprobe = Query(\"probe\", {fn: \"src/utils/image_processing.ts#flipVertical\", args: [$data, $width, $height]}, {})\nconsole = Console(\"src/utils/image_processing.ts#flipVertical\", [JsonInput(\"data\", $data), NumberInput(\"width\", $width), NumberInput(\"height\", $height)], probe)"
+    },
+    "6f4dc49dfc12fdffc4e5a7e22d13fc7b1e89c92f441957cac35f8ebcf2f310df": {
+      "text": "root = FunctionScreen(\"src/utils/image_processing.ts#adjustContrast\", [card1, note1, console])\ng1 = Query(\"group\", {id: \"a2ccc7fc\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"a2ccc7fc\"})\nf1 = Mutation(\"flag\", {group: \"a2ccc7fc\"})\ncard1 = GroupCard(g1, \"Pixel values are now rounded instead of cut off, so some channels differ by one\", CellGrid(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\nnote1 = Note(\"Only inputs with a non whole contrast amount changed.\")\n$data = null\n$amount = null\nprobe = Query(\"probe\", {fn: \"src/utils/image_processing.ts#adjustContrast\", args: [$data, $amount]}, {})\nconsole = Console(\"src/utils/image_processing.ts#adjustContrast\", [JsonInput(\"data\", $data), NumberInput(\"amount\", $amount)], probe)"
+    },
+    "90e9cd8946c46693a7c71b4e74817d694db5bb7a3799105d658ffa197d3d1f91": {
+      "text": "root = FunctionScreen(\"src/utils/resize.ts#resizeNearest\", [card1, note1, console])\ng1 = Query(\"group\", {id: \"450f55ba\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"450f55ba\"})\nf1 = Mutation(\"flag\", {group: \"450f55ba\"})\ncard1 = GroupCard(g1, \"Tiny negative widths pick another source pixel, so output bytes changed\", ValueDiff(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\nnote1 = Note(\"Only inputs with a negative scaled position are described here.\")\n$src = null\n$srcWidth = null\n$srcHeight = null\n$dstWidth = null\n$dstHeight = null\nprobe = Query(\"probe\", {fn: \"src/utils/resize.ts#resizeNearest\", args: [$src, $srcWidth, $srcHeight, $dstWidth, $dstHeight]}, {})\nconsole = Console(\"src/utils/resize.ts#resizeNearest\", [ListInput(\"src\", $src), NumberInput(\"srcWidth\", $srcWidth), NumberInput(\"srcHeight\", $srcHeight), NumberInput(\"dstWidth\", $dstWidth), NumberInput(\"dstHeight\", $dstHeight)], probe)"
+    },
+    "0d99853c33e24e9ebb8427e41d3d150bf7df080fd8c91a96554a5ddc8e1187f4": {
+      "text": "root = FunctionScreen(\"src/utils/resize.ts#resizeBilinear\", [card1, note1, console])\ng1 = Query(\"group\", {id: \"77394ca8\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"77394ca8\"})\nf1 = Mutation(\"flag\", {group: \"77394ca8\"})\ncard1 = GroupCard(g1, \"Resized pixel values changed for fractional sizes\", BeforeAfterTable(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\nnote1 = Note(\"Rounding and index handling are described differently for non whole sizes.\")\n$src = null\n$srcWidth = null\n$srcHeight = null\n$dstWidth = null\n$dstHeight = null\nprobe = Query(\"probe\", {fn: \"src/utils/resize.ts#resizeBilinear\", args: [$src, $srcWidth, $srcHeight, $dstWidth, $dstHeight]}, {})\nconsole = Console(\"src/utils/resize.ts#resizeBilinear\", [ListInput(\"src\", $src), NumberInput(\"srcWidth\", $srcWidth), NumberInput(\"srcHeight\", $srcHeight), NumberInput(\"dstWidth\", $dstWidth), NumberInput(\"dstHeight\", $dstHeight)], probe)"
+    }
+  }
+}
