@@ -2,19 +2,25 @@
  * The core's `Executor` over the sandbox: a hidden `<iframe sandbox="allow-scripts">` (opaque origin, no storage of
  * ours) whose only script is `web/sandbox/frame.js`, allowed by hash. Its policy has `default-src 'none'` and no
  * `connect-src`, so neither the frame nor its blob: Workers can reach the network (INV-2). One Worker per side runs
- * the bundled script; the frame times every call and replaces a Worker after a timeout.
+ * the bundled script; the frame times every call and replaces a Worker after a timeout. Outcomes cross as JSON text of
+ * bounded size and are parsed and checked here (`outcome.ts`), so code under test cannot hand the page a huge or
+ * shared-reference object; it cannot post on the runtime's channel at all (see `runtime.ts`).
  */
 import type { Encoded } from '@unsaid/codec';
 import type { Executor, FunctionPair, Outcome, Side } from '@unsaid/core';
-import { RUN_ENV, START_MS } from '../../sandbox/env.ts';
+import { BATCH_CHARS, OUTCOME_CHARS, RUN_ENV, START_MS } from '../../sandbox/env.ts';
 import FRAME from '../../sandbox/frame.js?raw';
-import type { WorkerMessage } from '../../sandbox/runtime.ts';
+import type { CallMessage } from '../../sandbox/runtime.ts';
 import type { Built } from '../bundle/index.ts';
 import { frameDocument } from './csp.ts';
+import { parseOutcome } from './outcome.ts';
 
 export { frameCsp } from './csp.ts';
 
-type Reply = { id: number; outcomes?: Outcome[] } & Partial<Extract<WorkerMessage, { ready: true }>>;
+/** What the frame answers. Outcomes are JSON text, parsed and checked here. */
+type Reply = { id: number; outcomes?: unknown[] };
+/** What the host asks the frame to run; the frame adds a random id per batch. */
+type CallRequest = Omit<CallMessage, 'id'> & { op: 'call'; side: Side; timeoutMs: number };
 
 /** Time the frame needs to answer before the host calls the sandbox lost. */
 const HELLO_MS = 10_000;
@@ -42,7 +48,7 @@ export async function createExecutor(old: Built, next: Built, pairs: FunctionPai
     waiter?.resolve(event.data);
   };
   /** One request to the frame; rejects as "sandbox lost" when no answer comes within `ms`. */
-  const ask = (message: Record<string, unknown>, ms: number, id = nextId++): Promise<Reply> =>
+  const ask = (message: object, ms: number, id = nextId++): Promise<Reply> =>
     new Promise((resolve, reject) => {
       if (disposed) return reject(new Error('the sandbox was disposed'));
       const timer = setTimeout(() => {
@@ -68,7 +74,8 @@ export async function createExecutor(old: Built, next: Built, pairs: FunctionPai
     iframe.addEventListener('load', () => iframe.contentWindow?.postMessage('init', '*', [port2]), { once: true });
     document.body.append(iframe);
     await hello;
-    const load = (side: Side, built: Built) => ask({ op: 'load', side, code: built.code, startMs: START_MS }, START_MS + HELLO_MS);
+    const limits = { outcome: OUTCOME_CHARS, batch: BATCH_CHARS };
+    const load = (side: Side, built: Built) => ask({ op: 'load', side, code: built.code, startMs: START_MS, limits }, START_MS + HELLO_MS);
     await Promise.all([load('old', old), load('new', next)]);
   } catch (error) {
     dispose();
@@ -82,9 +89,10 @@ export async function createExecutor(old: Built, next: Built, pairs: FunctionPai
       const name = names.get(functionId)?.[side];
       if (name === undefined) throw new Error(`the sandbox has no ${side} side for ${functionId}`);
       if (batch.length === 0) return [];
-      const reply = await ask({ op: 'call', side, name, batch, timeoutMs: opts.callTimeoutMs }, batch.length * (opts.callTimeoutMs + START_MS) + HELLO_MS);
+      const request: CallRequest = { op: 'call', side, name, batch, timeoutMs: opts.callTimeoutMs };
+      const reply = await ask(request, batch.length * (opts.callTimeoutMs + START_MS) + HELLO_MS);
       if (!Array.isArray(reply.outcomes) || reply.outcomes.length !== batch.length) throw new Error('sandbox lost: a malformed answer');
-      return reply.outcomes;
+      return reply.outcomes.map(parseOutcome);
     },
     dispose,
   };

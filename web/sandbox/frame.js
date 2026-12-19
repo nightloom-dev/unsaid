@@ -1,37 +1,60 @@
 // The only script of the sandbox frame: an opaque origin whose policy allows this script (by hash) and blob: Workers,
-// and nothing else. It never evaluates code itself. It starts one Worker per side from the bundled text, times every
-// call, replaces a Worker whose call ran past the limit, and relays outcomes to the host over one MessagePort.
+// and nothing else. It never evaluates code itself. It starts one Worker per side from the bundled text, takes the
+// Worker's private port (the first message, sent before the code under test runs) and ignores the Worker's global
+// channel after that, times every call, replaces a Worker whose call ran past the limit, and relays outcomes to the host
+// over one MessagePort. Outcomes stay JSON text here, at most `limits.outcome` characters each and `limits.batch` per
+// batch; anything else becomes the OVERSIZE outcome. The host parses and checks them.
 //
-// host → frame: { id, op: "load", side, code, startMs } → { id, exports } or { id, failure }
-//               { id, op: "call", side, name, batch, timeoutMs } → { id, outcomes }
+// host → frame: { id, op: "load", side, code, startMs, limits } → { id, exports } or { id, failure }
+//               { id, op: "call", side, name, batch, timeoutMs } → { id, outcomes: string[] }
 // Calls of one side run one batch at a time, in the order they came.
 (() => {
+  const OVERSIZE = '{"kind":"throw","name":"Sandbox","message":"outcome too large or malformed"}';
+  const TIMEOUT = '{"kind":"timeout"}';
   const sides = {};
   let port;
+
+  const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  const text = (value, max) => (typeof value === "string" && value.length <= max ? value : null);
 
   // Starts (or restarts) the Worker of a side. Resolves with { exports } or { failure }, never rejects.
   const start = (side) =>
     new Promise((resolve) => {
+      let worker;
       const done = (state) => {
         clearTimeout(timer);
-        if (side.worker) side.worker.onmessage = side.worker.onerror = null;
+        if (worker) worker.onmessage = worker.onerror = null;
         resolve(state);
       };
       const timer = setTimeout(() => {
-        side.worker?.terminate();
-        done({ failure: { kind: "timeout" } });
+        worker?.terminate();
+        done({ failure: TIMEOUT });
       }, side.startMs);
       try {
-        side.worker = new Worker(side.url);
-        side.worker.onmessage = (e) => {
-          if (e.data?.ready) done(e.data.failure ? { failure: e.data.failure } : { exports: e.data.exports });
+        worker = side.worker = new Worker(side.url);
+        worker.onmessage = (e) => {
+          worker.onmessage = null; // the global channel carries the private port, once
+          const private_ = e.ports?.[0];
+          if (e.data !== "unsaid:port" || !private_) return done({ failure: OVERSIZE });
+          side.port = private_;
+          private_.onmessage = (m) => {
+            const [tag, body] = Array.isArray(m.data) ? m.data : [];
+            const json = text(body, side.limits.outcome);
+            private_.onmessage = null;
+            if (tag === "failed") return done({ failure: json ?? OVERSIZE });
+            let names = null;
+            try {
+              names = tag === "ready" && json !== null ? JSON.parse(json) : null;
+            } catch {}
+            done(Array.isArray(names) ? { exports: names.filter((n) => typeof n === "string") } : { failure: OVERSIZE });
+          };
         };
-        side.worker.onerror = (e) => {
+        worker.onerror = (e) => {
           e.preventDefault();
-          done({ failure: { kind: "throw", name: "Error", message: String(e.message || "the sandbox Worker did not start") } });
+          done({ failure: JSON.stringify({ kind: "throw", name: "Error", message: String(e.message || "the sandbox Worker did not start") }) });
         };
       } catch (e) {
-        done({ failure: { kind: "throw", name: String(e?.name), message: String(e?.message) } });
+        done({ failure: JSON.stringify({ kind: "throw", name: String(e?.name), message: String(e?.message) }) });
       }
     });
 
@@ -39,6 +62,13 @@
   // state is lost) and the rest of the batch goes to the fresh Worker.
   const call = async (side, m) => {
     const outcomes = [];
+    let chars = 0;
+    const accept = (body) => {
+      const json = text(body, side.limits.outcome);
+      if (json === null || chars + json.length > side.limits.batch) return OVERSIZE;
+      chars += json.length;
+      return json;
+    };
     while (outcomes.length < m.batch.length) {
       const state = await side.ready;
       if (state.failure) {
@@ -46,27 +76,28 @@
         break;
       }
       await new Promise((resolve) => {
-        const worker = side.worker;
+        const [worker, channel, id] = [side.worker, side.port, randomId()];
         let timer;
         const arm = () => {
           clearTimeout(timer);
           timer = setTimeout(() => {
-            worker.onmessage = null;
+            channel.onmessage = null;
             worker.terminate();
             side.ready = start(side);
-            outcomes.push({ kind: "timeout" });
+            outcomes.push(TIMEOUT);
             resolve();
           }, m.timeoutMs);
         };
-        worker.onmessage = (e) => {
-          if (e.data?.id !== m.id) return;
-          outcomes.push(e.data.outcome);
+        channel.onmessage = (e) => {
+          if (!Array.isArray(e.data) || e.data[0] !== id) return;
+          outcomes.push(accept(e.data[1]));
           if (outcomes.length < m.batch.length) return arm();
           clearTimeout(timer);
+          channel.onmessage = null;
           resolve();
         };
         arm();
-        worker.postMessage({ id: m.id, name: m.name, batch: m.batch.slice(outcomes.length) });
+        channel.postMessage({ id, name: m.name, batch: m.batch.slice(outcomes.length) });
       });
     }
     return outcomes;
@@ -75,7 +106,8 @@
   const onHost = async (e) => {
     const m = e.data;
     if (m.op === "load") {
-      const side = (sides[m.side] = { url: URL.createObjectURL(new Blob([m.code], { type: "text/javascript" })), startMs: m.startMs });
+      const url = URL.createObjectURL(new Blob([m.code], { type: "text/javascript" }));
+      const side = (sides[m.side] = { url, startMs: m.startMs, limits: m.limits });
       side.ready = start(side);
       side.queue = side.ready;
       port.postMessage({ id: m.id, ...(await side.ready) });

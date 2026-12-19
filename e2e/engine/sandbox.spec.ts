@@ -10,6 +10,7 @@ const files = {
   [STATE]: fixture('e2e/fixtures/sandbox/state.ts'),
   'src/broken.ts': fixture('e2e/fixtures/sandbox/broken.ts'),
   'src/loads-network.ts': fixture('e2e/fixtures/sandbox/loads-network.ts'),
+  'src/forge.ts': fixture('e2e/fixtures/sandbox/forge.ts'),
 };
 const returned = (value: unknown): Outcome => ({ kind: 'return', value: value as never });
 const blocked = (code: string, detail: string) => ({ kind: 'blocked', reason: { code, detail } });
@@ -56,6 +57,25 @@ test('the sandbox has no network: every API is cut off and nothing reaches the s
   ]);
   await page.waitForTimeout(500);
   expect([hits, sockets]).toStrictEqual([[], []]);
+});
+
+test('forged messages and huge values never reach the host as objects; the page stays responsive', async ({ page }) => {
+  const FORGE = 'src/forge.ts';
+  const names = ['forgeDag', 'forgeCycle', 'forgePort', 'forgeDirect', 'listen', 'returnDag', 'huge', 'small'];
+  expect(await start(page, both(files), FORGE, names, { callTimeoutMs: 5000 })).toBeNull();
+  const oversize = { kind: 'throw', name: 'Sandbox', message: 'outcome too large or malformed' };
+  const t0 = Date.now();
+  // The global channel is trapped, also when reached through the prototype chain; the private port is out of reach.
+  for (const name of ['forgeDag', 'forgeCycle', 'forgePort', 'forgeDirect']) {
+    expect([name, await call(page, 'old', FORGE, name, [[]])]).toStrictEqual([name, [blocked('dom', 'postMessage')]]);
+  }
+  expect(await call(page, 'old', FORGE, 'listen', [[]])).toStrictEqual([blocked('dom', 'onmessage')]);
+  expect(await call(page, 'old', FORGE, 'huge', [[2 ** 20], [2 ** 28], [10]])).toStrictEqual([oversize, oversize, returned('x'.repeat(10))]);
+  const [dag] = await call(page, 'new', FORGE, 'returnDag', [[]]);
+  expect(dag?.kind === 'return' || JSON.stringify(dag) === JSON.stringify(oversize)).toBe(true);
+  expect(await call(page, 'old', FORGE, 'small', [[], []])).toStrictEqual([returned(1), returned(1)]);
+  expect(await page.evaluate(() => 1 + 1)).toBe(2);
+  expect(Date.now() - t0).toBeLessThan(20_000);
 });
 
 test('eval, the DOM, Node globals and location are blocked with their reason', async ({ page }) => {

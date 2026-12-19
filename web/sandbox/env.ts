@@ -15,3 +15,10 @@ export const RANDOM_SEED = 0x2f6b1d3a;
 
 /** Most milliseconds a Worker may take to evaluate its module and report ready. */
 export const START_MS = 5000;
+
+/** Most characters of one outcome as JSON text, and of all outcomes of one batch. Past them an outcome is `OVERSIZE`. */
+export const OUTCOME_CHARS = 256 * 1024;
+export const BATCH_CHARS = 4 * 1024 * 1024;
+
+/** Stands in for an outcome that is too large, or that is not a well-formed outcome. */
+export const OVERSIZE = { kind: 'throw', name: 'Sandbox', message: 'outcome too large or malformed' } as const;
