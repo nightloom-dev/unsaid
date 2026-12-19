@@ -59,20 +59,30 @@
     });
 
   // One batch. The timer covers one call: when it fires, that call is a timeout, the Worker is replaced (its module
-  // state is lost) and the rest of the batch goes to the fresh Worker.
+  // state is lost) and the rest of the batch goes to the fresh Worker. After MAX_TIMEOUTS in one batch, or when the fresh
+  // Worker takes longer than one call may, the rest of the batch is timeouts too, and the Worker starts again only when
+  // the next batch needs it. So a batch takes at most (inputs + MAX_TIMEOUTS) call limits plus one start.
+  const MAX_TIMEOUTS = 2;
   const call = async (side, m) => {
     const outcomes = [];
-    let chars = 0;
+    const fill = (outcome) => {
+      while (outcomes.length < m.batch.length) outcomes.push(outcome);
+    };
+    let [chars, timeouts] = [0, 0];
     const accept = (body) => {
       const json = text(body, side.limits.outcome);
       if (json === null || chars + json.length > side.limits.batch) return OVERSIZE;
       chars += json.length;
       return json;
     };
+    side.ready ??= start(side);
     while (outcomes.length < m.batch.length) {
-      const state = await side.ready;
+      let wait;
+      const late = new Promise((resolve) => (wait = setTimeout(resolve, m.timeoutMs, { failure: TIMEOUT })));
+      const state = timeouts > 0 ? await Promise.race([side.ready, late]) : await side.ready;
+      clearTimeout(wait);
       if (state.failure) {
-        while (outcomes.length < m.batch.length) outcomes.push(state.failure);
+        fill(state.failure);
         break;
       }
       await new Promise((resolve) => {
@@ -83,8 +93,10 @@
           timer = setTimeout(() => {
             channel.onmessage = null;
             worker.terminate();
-            side.ready = start(side);
             outcomes.push(TIMEOUT);
+            timeouts += 1;
+            if (timeouts < MAX_TIMEOUTS) side.ready = start(side);
+            else (side.ready = null), fill(TIMEOUT);
             resolve();
           }, m.timeoutMs);
         };

@@ -102,6 +102,15 @@ test('a call over the time limit is a timeout; the Worker is replaced and the ba
   expect(await page.evaluate(() => 1 + 1)).toBe(2);
 });
 
+test('a batch stops replacing its Worker after the second timeout; the next batch gets a fresh one', async ({ page }) => {
+  expect(await start(page, both(files), STATE, ['count', 'hang'], { callTimeoutMs: 300 })).toBeNull();
+  const t0 = Date.now();
+  const outcomes = await call(page, 'old', STATE, 'hang', [['ab'], ...Array.from({ length: 49 }, () => ['hang'])]);
+  expect(outcomes).toStrictEqual([returned(2), ...Array.from({ length: 49 }, () => ({ kind: 'timeout' }))]);
+  expect(Date.now() - t0).toBeLessThan(3000);
+  expect(await call(page, 'old', STATE, 'count', [[], []])).toStrictEqual([returned(1), returned(2)]);
+});
+
 test('a module that throws while loading answers that for every call', async ({ page }) => {
   expect(await start(page, both(files), 'src/broken.ts', ['read'])).toBeNull();
   const [first] = await call(page, 'old', 'src/broken.ts', 'read', [[], []]);

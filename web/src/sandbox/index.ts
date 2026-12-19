@@ -90,7 +90,8 @@ export async function createExecutor(old: Built, next: Built, pairs: FunctionPai
       if (name === undefined) throw new Error(`the sandbox has no ${side} side for ${functionId}`);
       if (batch.length === 0) return [];
       const request: CallRequest = { op: 'call', side, name, batch, timeoutMs: opts.callTimeoutMs };
-      const reply = await ask(request, batch.length * (opts.callTimeoutMs + START_MS) + HELLO_MS);
+      // Every call, two timed-out ones replaced (frame.js MAX_TIMEOUTS), one start, and slack for the messages.
+      const reply = await ask(request, (batch.length + 2) * opts.callTimeoutMs + START_MS + HELLO_MS);
       if (!Array.isArray(reply.outcomes) || reply.outcomes.length !== batch.length) throw new Error('sandbox lost: a malformed answer');
       return reply.outcomes.map(parseOutcome);
     },
