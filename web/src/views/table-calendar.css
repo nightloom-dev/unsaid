@@ -32,6 +32,10 @@
   box-shadow: inset 2px 0 0 var(--accent-line);
 }
 
+.ba-more {
+  margin-top: var(--s2);
+}
+
 .ba-smallest > * {
   background: var(--bg-sunk);
 }

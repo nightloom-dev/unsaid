@@ -87,7 +87,8 @@ function Month({ y, m, old, next, ask }: { y: number; m: number; old: Day | null
   );
 }
 
-export function Calendar({ group, timeZone }: { group: Group; timeZone: string }) {
+/** `timeZone` defaults to this browser's, which is the zone every run here uses (`RunEnv.timeZone`). */
+export function Calendar({ group, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone }: { group: Group; timeZone?: string }) {
   const { old: oldOutcome, new: newOutcome } = group.minimal;
   const oldIso = isoOf(oldOutcome);
   const newIso = isoOf(newOutcome);

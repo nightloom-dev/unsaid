@@ -43,7 +43,7 @@ function LinkForm() {
           id="pr-link"
           type="url"
           inputMode="url"
-          placeholder="https://github.com/owner/repo/pull/123"
+          placeholder="github.com/owner/repo/pull/123"
           autoComplete="off"
           spellCheck={false}
           value={text}

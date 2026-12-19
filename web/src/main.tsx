@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "./screens/index.ts";
 import type { AppProps, Start } from "./screens/index.ts";
 
-export type { AnalysedFunction, Analysis, AnalysisState, AppProps, GalleryTile, Label, Start } from "./screens/index.ts";
+export type { AnalysedFunction, Analysis, AnalysisState, AppProps, GalleryTile, Start } from "./screens/index.ts";
 
 export function mount(root: HTMLElement, props: AppProps) {
   createRoot(root).render(

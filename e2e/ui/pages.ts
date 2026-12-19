@@ -26,7 +26,7 @@ export const PAGES: { name: string; path: string; ready: string; open?: (page: P
   },
   {
     name: "examples-table",
-    path: pr("pixelkit/imagery/88"),
+    path: pr("northwind-labs/storm-desk/412"),
     ready: ".more[open] .ba-table",
     open: (page) => page.locator(".more summary").first().click(),
   },

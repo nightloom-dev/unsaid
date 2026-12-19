@@ -1,17 +1,9 @@
 // Types the screens need from modules that are not on main yet. Each block names its owner; when the owner
 // lands, replace the block with an import from it (one change per block).
+import type { Label } from "@unsaid/api";
 import type { Encoded } from "@unsaid/codec";
-import type { FunctionPair, FunctionReport, PrRef, PrSnapshot, ProbeResult, Progress } from "@unsaid/core";
-
-// ---- packages/api (stream C): `Label` ----
-export interface Label {
-  groupId: string;
-  label: "described" | "unsaid";
-  stance: "mentions" | "denies" | "none";
-  quote: string | null;
-  source: "title" | "body" | "commit" | null;
-  commitSha?: string;
-}
+import type { FunctionPair, FunctionReport, PrRef, PrSnapshot, Progress } from "@unsaid/core";
+import type { ProbeToolResult } from "@unsaid/screen";
 
 // ---- web/src/pipeline (stream C): `Stage`, `AnalysisState`, `start` ----
 export type Stage = "fetch" | "discover" | "build" | "plan" | "run" | "label" | "screen" | "done" | "failed";
@@ -39,7 +31,7 @@ export interface AnalysisState {
 
 /** The tools the screens call directly until the OpenUI renderer calls them. */
 export interface AnalysisTools {
-  probe: (args: { fn: string; args: Encoded[] }) => Promise<ProbeResult>;
+  probe: (args: { fn: string; args: Encoded[] }) => Promise<ProbeToolResult>;
   /** The map names only `mark_intended`; the screens treat a second call on the same group as undo. */
   mark_intended: (args: { group: string }) => Promise<void>;
 }

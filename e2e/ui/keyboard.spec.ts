@@ -7,8 +7,8 @@ async function tabTo(page: Page, selector: string, { back = false, text = "" } =
   for (let i = 0; i < 60; i++) {
     await page.keyboard.press(back ? "Shift+Tab" : "Tab");
     const hit = await page.evaluate(
-      ([s, t]) => (document.activeElement?.matches(s) ?? false) && (!t || document.activeElement?.textContent?.trim() === t),
-      [selector, text],
+      ({ s, t }) => (document.activeElement?.matches(s) ?? false) && (!t || document.activeElement?.textContent?.trim() === t),
+      { s: selector, t: text },
     );
     if (hit) return;
   }
@@ -38,7 +38,7 @@ test("keyboard: landing → example → function → console → flag", async ({
   await page.keyboard.press("Enter");
   const sheet = page.locator(".sheet[open]");
   await expect(sheet).toContainText("Review comment");
-  await expect(sheet).toContainText('expect(splitCsvLine("\\",")).toStrictEqual([","]);');
+  await expect(sheet).toContainText("test(\"splitCsvLine keeps main's answer");
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   await expect(page.locator(":focus")).toHaveText("Flag");

@@ -1,6 +1,7 @@
 // GroupCard: one behaviour change — its label, how many inputs, the smallest input, the view, the PR's own words, the taps.
 import type { Encoded } from "@unsaid/codec";
-import type { ChangeKind, Group } from "@unsaid/core";
+import type { ChangeKind } from "@unsaid/core";
+import type { GroupToolResult } from "@unsaid/screen";
 import { Check, CornerDownLeft, Flag } from "lucide-react";
 import type { ReactNode } from "react";
 import { ForkGlyph } from "../styles/tracks.tsx";
@@ -21,13 +22,7 @@ const KINDS: Record<ChangeKind, string> = {
 
 export const kindText = (kind: ChangeKind): string => KINDS[kind];
 
-/** The label of a group as the label step returned it (same fields as `Label` of packages/api). */
-export interface GroupLabel {
-  label: "described" | "unsaid";
-  quote: string | null;
-  source: "title" | "body" | "commit" | null;
-  commitSha?: string;
-}
+type GroupLabel = NonNullable<GroupToolResult["label"]>;
 
 /** What the card shows as its state: the label step's answer, unless the user marked the change intended. */
 export type Verdict = "described" | "unsaid" | "intended" | "not-checked";
@@ -66,23 +61,26 @@ function Words({ label, verdict }: { label?: GroupLabel; verdict: Verdict }) {
   );
 }
 
+/** Props of the `GroupCard` spec (`group`, `title`, `view`, `intend`, `flag`), plus what the direct render adds. */
 export interface GroupCardProps {
-  group: Group;
-  label?: GroupLabel;
-  intended: boolean;
+  /** What the `group` query returns: the group, its label (absent: not checked) and the user's "intended". */
+  group: GroupToolResult;
   /** One line about the change, written by the model; the kind of change when absent. */
   title?: string;
-  /** Inputs run for the whole function, for "37 of 1,200 inputs". */
-  inputsRun: number;
   /** The view that makes this change obvious. */
-  children: ReactNode;
-  onLoad?: (args: Encoded[]) => void;
-  onIntended?: () => void;
-  onFlag?: () => void;
+  view: ReactNode;
+  intend?: () => void;
+  flag?: () => void;
+  /** Loads the smallest input into the console. */
+  load?: (args: Encoded[]) => void;
+  /** Inputs run for the whole function, for "37 of 1,200 inputs"; without it the card says "37 inputs". */
+  inputsRun?: number;
+  /** More under the view, such as every example. */
+  children?: ReactNode;
 }
 
-export function GroupCard(props: GroupCardProps) {
-  const { group, label, intended, title, inputsRun, children, onLoad, onIntended, onFlag } = props;
+export function GroupCard({ group, title, view, intend, flag, load, inputsRun, children }: GroupCardProps) {
+  const { label, intended } = group;
   const verdict = verdictOf(label, intended);
   const titleId = `group-${group.id}`;
   return (
@@ -100,8 +98,14 @@ export function GroupCard(props: GroupCardProps) {
           )}
         </h3>
         <p className="group-count">
-          <span className="num">{formatCount(group.count)}</span> of{" "}
-          <span className="num">{formatCount(inputsRun)}</span> inputs
+          <span className="num">{formatCount(group.count)}</span>
+          {inputsRun !== undefined && (
+            <>
+              {" "}
+              of <span className="num">{formatCount(inputsRun)}</span>
+            </>
+          )}{" "}
+          inputs
         </p>
       </header>
       <div className="group-input">
@@ -120,24 +124,27 @@ export function GroupCard(props: GroupCardProps) {
           </ul>
         </div>
       )}
-      <div className="group-view">{children}</div>
+      <div className="group-view">
+        {view}
+        {children}
+      </div>
       <Words label={label} verdict={verdict} />
-      {(onLoad || onIntended || onFlag) && (
+      {(load || intend || flag) && (
         <div className="group-actions">
-          {onLoad && (
-            <button type="button" className="btn btn-quiet" onClick={() => onLoad(group.minimal.args)}>
+          {load && (
+            <button type="button" className="btn btn-quiet" onClick={() => load(group.minimal.args)}>
               <CornerDownLeft size={16} aria-hidden="true" />
               Load this input
             </button>
           )}
-          {onIntended && (
-            <button type="button" className="btn" aria-pressed={intended} onClick={onIntended}>
+          {intend && (
+            <button type="button" className="btn" aria-pressed={intended} onClick={intend}>
               <Check size={16} aria-hidden="true" />
               This is intended
             </button>
           )}
-          {onFlag && (
-            <button type="button" className="btn" onClick={onFlag}>
+          {flag && (
+            <button type="button" className="btn" onClick={flag}>
               <Flag size={16} aria-hidden="true" />
               Flag
             </button>

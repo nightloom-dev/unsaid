@@ -1,7 +1,8 @@
 // The five preview examples: made-up pull requests (repos, titles, texts, authors and SHAs are invented) around the
 // engine's real runs of its own hero pairs, plus labels written by hand. Nothing here comes from a real pull request.
 import type { FunctionPair, FunctionReport, PrSnapshot } from "@unsaid/core";
-import type { AnalysedFunction, AnalysisState, Label } from "../src/main.tsx";
+import type { Label } from "@unsaid/api";
+import type { AnalysedFunction, AnalysisState } from "../src/main.tsx";
 import { runs } from "./runs.ts";
 
 const ENV = { timeZone: "Europe/Kyiv", locale: "en-US", frozenNow: 1_797_000_000_000 };

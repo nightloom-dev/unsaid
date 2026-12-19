@@ -1,0 +1,66 @@
+/* The flag sheet: review comment and ready test. */
+.sheet {
+  width: min(52rem, calc(100vw - 2 * var(--gutter)));
+  max-height: calc(100vh - 2 * var(--s5));
+  padding: var(--s5);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r3);
+  background: var(--bg-raised);
+  color: var(--text);
+}
+
+.sheet[open] {
+  display: grid;
+  gap: var(--s4);
+  animation: rise var(--dur-2) var(--ease) both;
+}
+
+.sheet::backdrop {
+  background: oklch(0.1 0.01 70 / 0.7);
+  backdrop-filter: blur(3px);
+}
+
+.sheet-head,
+.sheet-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.sheet-head h2 {
+  font-size: var(--fs-xl);
+}
+
+.sheet-close {
+  width: 2.5rem;
+  padding: 0;
+}
+
+.sheet-note {
+  font-size: var(--fs-sm);
+}
+
+.sheet-part {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.sheet-part h3 {
+  font-size: var(--fs-base);
+}
+
+.sheet pre {
+  max-height: 16rem;
+  overflow: auto;
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--bg-sunk);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

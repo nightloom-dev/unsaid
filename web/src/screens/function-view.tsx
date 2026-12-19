@@ -1,9 +1,11 @@
-// One function's screen, built by code for now: a view per group chosen from the shape of the change,
-// one control per parameter, and the flag sheet. The model-written OpenUI screen replaces the choice later.
+// One function's screen, rendered directly for now with the rules of packages/screen `defaultScreen`: a view per
+// group from the kind of change and the returned values, a control per parameter kind, and the flag sheet.
+// The OpenUI Renderer over `fn.screen.text` takes this over once the pipeline streams screens.
 import { isTagged } from "@unsaid/codec";
 import type { Encoded } from "@unsaid/codec";
 import type { Group, Param, PrSnapshot } from "@unsaid/core";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import {
   BeforeAfterTable,
   Calendar,
@@ -22,28 +24,25 @@ import {
   Tree,
   TwoLists,
   ValueDiff,
-  itemsOf,
 } from "../views/index.ts";
 import { FlagSheet } from "./flag-sheet.tsx";
 import type { AnalysedFunction, AnalysisTools } from "./pending-types.ts";
 
-const returned = (o: Group["minimal"]["old"]): Encoded | undefined => (o.kind === "return" ? o.value : undefined);
-const isDate = (v: Encoded | undefined) => v !== undefined && isTagged(v) && v.$ === "date";
-const flat = (items: Encoded[]) => items.every((i) => !Array.isArray(i) && (typeof i !== "object" || i === null || isTagged(i)));
+const isPlainObject = (v: Encoded) => typeof v === "object" && v !== null && !Array.isArray(v) && !isTagged(v);
 
-/** The view that makes this group's change obvious at a glance. */
-function GroupView({ group, timeZone }: { group: Group; timeZone: string }) {
-  const a = returned(group.minimal.old);
-  const b = returned(group.minimal.new);
-  const la = itemsOf(group.minimal.old);
-  const lb = itemsOf(group.minimal.new);
-  if (group.kind === "order-changed") return <TwoLists group={group} />;
-  if (isDate(a) || isDate(b)) return <Calendar group={group} timeZone={timeZone} />;
-  if (typeof a === "string" && typeof b === "string") return <StringDiff group={group} />;
-  if (la && lb && flat(la) && flat(lb)) return <CellGrid group={group} />;
-  if (typeof a === "number" && typeof b === "number") return <BeforeAfterTable group={group} />;
-  if (typeof a === "object" && a !== null && typeof b === "object" && b !== null) return <Tree group={group} />;
-  return <ValueDiff group={group} />;
+/** The view for a group, by the same rules and in the same order as `defaultScreen`. */
+function viewOf(group: Group, timeZone: string | undefined): { view: ReactNode; table: boolean } {
+  const values = [group.minimal.old, group.minimal.new].flatMap((o) => (o.kind === "return" ? [o.value] : []));
+  const table = { view: <BeforeAfterTable group={group} />, table: true };
+  const other = (view: ReactNode) => ({ view, table: false });
+  if (values.some((v) => isTagged(v) && v.$ === "date")) return other(<Calendar group={group} timeZone={timeZone} />);
+  if (group.kind === "order-changed") return other(<TwoLists group={group} />);
+  if (group.kind === "number-changed") return table;
+  if (values.some((v) => Array.isArray(v) && v.every((item) => typeof item === "string"))) return other(<CellGrid group={group} />);
+  if (values.some((v) => typeof v === "string")) return other(<StringDiff group={group} />);
+  if (values.some(isPlainObject)) return other(<Tree group={group} />);
+  if (values.length > 0 && values.every((v) => typeof v === "number" || typeof v === "boolean")) return table;
+  return other(<ValueDiff group={group} />);
 }
 
 function Control({ param }: { param: Param }) {
@@ -93,26 +92,28 @@ export function FunctionView({ fn, snapshot, tools }: { fn: AnalysedFunction; sn
       <FunctionScreen pair={pair} report={report} progress={fn.progress} resolved={fn.resolved}>
         {groups.length > 0 && (
           <div className="groups">
-            {groups.map((group) => (
-              <GroupCard
-                key={group.id}
-                group={group}
-                label={fn.labels.find((l) => l.groupId === group.id)}
-                intended={fn.intended.includes(group.id)}
-                inputsRun={report?.inputsRun ?? 0}
-                onLoad={runnable ? (args) => setLoad((prev) => ({ args, n: prev.n + 1 })) : undefined}
-                onIntended={() => void tools.mark_intended({ group: group.id })}
-                onFlag={() => setFlagged(group)}
-              >
-                <GroupView group={group} timeZone={report?.env?.timeZone ?? "UTC"} />
-                {group.examples.length > 1 && (
-                  <details className="more">
-                    <summary>All examples ({group.examples.length})</summary>
-                    <BeforeAfterTable group={group} />
-                  </details>
-                )}
-              </GroupCard>
-            ))}
+            {groups.map((group) => {
+              const { view, table } = viewOf(group, report?.env?.timeZone);
+              const label = fn.labels.find((l) => l.groupId === group.id);
+              return (
+                <GroupCard
+                  key={group.id}
+                  group={{ ...group, ...(label ? { label } : {}), intended: fn.intended.includes(group.id) }}
+                  view={view}
+                  inputsRun={report?.inputsRun}
+                  load={runnable ? (args) => setLoad((prev) => ({ args, n: prev.n + 1 })) : undefined}
+                  intend={() => void tools.mark_intended({ group: group.id })}
+                  flag={() => setFlagged(group)}
+                >
+                  {!table && group.examples.length > 1 && (
+                    <details className="more">
+                      <summary>All examples ({group.examples.length})</summary>
+                      <BeforeAfterTable group={group} />
+                    </details>
+                  )}
+                </GroupCard>
+              );
+            })}
           </div>
         )}
         {runnable && (

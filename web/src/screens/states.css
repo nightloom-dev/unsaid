@@ -1,0 +1,33 @@
+/* Whole-page states: stopped, nothing to run. */
+.page-state {
+  display: grid;
+  gap: var(--s3);
+  justify-items: start;
+  max-width: 40rem;
+  padding: var(--s6);
+}
+
+.page-state-icon {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  color: var(--text-dim);
+}
+
+.page-state h2 {
+  font-size: var(--fs-xl);
+}
+
+.page-state-text {
+  overflow-wrap: anywhere;
+}
+
+.page-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding-top: var(--s2);
+}

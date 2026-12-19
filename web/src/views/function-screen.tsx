@@ -57,7 +57,8 @@ function Status({ report, progress, reason }: { report?: FunctionReport; progres
           {progress && (
             <p>
               <span className="num">{formatCount(run)}</span> of <span className="num">{formatCount(planned)}</span>{" "}
-              inputs, <span className="num">{formatCount(progress.groups)}</span> changes so far
+              inputs, <span className="num">{formatCount(progress.groups)}</span>{" "}
+              {progress.groups === 1 ? "change" : "changes"} so far
             </p>
           )}
           <RunTracks fraction={planned ? run / planned : 0} forks={progress?.groups ?? 0} />

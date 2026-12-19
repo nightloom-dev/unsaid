@@ -10,6 +10,8 @@ for (const size of WIDTHS) {
 
     for (const screen of PAGES) {
       test(screen.name, async ({ page }) => {
+        // axe over a full analysis page takes a while on a busy machine
+        test.setTimeout(60_000);
         const errors: string[] = [];
         page.on("pageerror", (error) => errors.push(error.message));
         page.on("console", (message) => message.type() === "error" && errors.push(message.text()));

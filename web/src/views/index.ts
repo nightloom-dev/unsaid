@@ -1,4 +1,5 @@
 // The view library: one React component per view of packages/screen. Values are printed with codec `show`.
+import type { ViewName } from "@unsaid/screen";
 import type { ReactNode } from "react";
 import { Calendar } from "./calendar.tsx";
 import { CellGrid } from "./cell-grid.tsx";
@@ -40,7 +41,7 @@ export {
 };
 export { cannotRunText, pathOf, signature } from "./function-screen.tsx";
 export { kindText, verdictOf } from "./group-card.tsx";
-export type { GroupLabel, Verdict } from "./group-card.tsx";
+export type { Verdict } from "./group-card.tsx";
 export { itemsOf } from "./two-lists.tsx";
 export { callText, formatCount, OutcomeView, SideLabel } from "./value.tsx";
 
@@ -64,6 +65,4 @@ export const views = {
   ListInput,
   JsonInput,
   Note,
-} satisfies Record<string, (props: never) => ReactNode>;
-
-export type ViewName = keyof typeof views;
+} satisfies Record<ViewName, (props: never) => ReactNode>;

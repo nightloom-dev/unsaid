@@ -9,7 +9,7 @@ import { RouteLink } from "./route.tsx";
 import { NothingToRun, Stopped } from "./states.tsx";
 import { Progress, VerdictLine } from "./verdict.tsx";
 
-function PrHeader({ pr, snapshot }: { pr: PrRef; snapshot?: PrSnapshot }) {
+function PrHeader({ pr, snapshot, stopped }: { pr: PrRef; snapshot?: PrSnapshot; stopped: boolean }) {
   const short = (sha: string) => sha.slice(0, 7);
   const commit = (sha: string) => `https://github.com/${pr.owner}/${pr.repo}/commit/${sha}`;
   return (
@@ -17,7 +17,7 @@ function PrHeader({ pr, snapshot }: { pr: PrRef; snapshot?: PrSnapshot }) {
       <p className="pr-repo mono">
         {pr.owner}/{pr.repo} <span className="faint">#{pr.number}</span>
       </p>
-      <h1 className="pr-title">{snapshot?.title ?? "Reading the pull request…"}</h1>
+      <h1 className="pr-title">{snapshot?.title ?? (stopped ? `Pull request #${pr.number}` : "Reading the pull request…")}</h1>
       {snapshot && (
         <p className="pr-meta faint">
           <span>by {snapshot.author}</span>
@@ -108,7 +108,7 @@ export function AnalysisPage({ pr, fn, start }: { pr: PrRef; fn: string | null; 
       <RouteLink route={{ pr: null, fn: null }} className="back faint">
         <ArrowLeft size={15} aria-hidden="true" /> All examples
       </RouteLink>
-      <PrHeader pr={pr} snapshot={state.snapshot} />
+      <PrHeader pr={pr} snapshot={state.snapshot} stopped={state.error !== undefined} />
       {state.error ? (
         <Stopped error={state.error} retry={() => setAttempt((a) => a + 1)} />
       ) : state.verdict ? (

@@ -1,7 +1,11 @@
 // BeforeAfterTable: the smallest input and the other examples, one row each: input, main, PR.
 import { canonical } from "@unsaid/codec";
 import type { Example, Group } from "@unsaid/core";
+import { useState } from "react";
 import { OutcomeView, SideLabel, callText } from "./value.tsx";
+
+/** Rows shown before "Show more": enough to see the pattern, short enough on a phone. */
+const FIRST = 6;
 
 const rowsOf = (group: Group): Example[] => {
   const key = (e: Example) => canonical(e.args);
@@ -10,7 +14,9 @@ const rowsOf = (group: Group): Example[] => {
 };
 
 export function BeforeAfterTable({ group }: { group: Group }) {
-  const rows = rowsOf(group);
+  const all = rowsOf(group);
+  const [open, setOpen] = useState(false);
+  const rows = open ? all : all.slice(0, FIRST);
   return (
     <div className="ba-wrap">
       <table className="ba-table">
@@ -43,6 +49,11 @@ export function BeforeAfterTable({ group }: { group: Group }) {
           ))}
         </tbody>
       </table>
+      {all.length > FIRST && (
+        <button type="button" className="btn btn-quiet ba-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "Show fewer" : `Show ${all.length - FIRST} more`}
+        </button>
+      )}
     </div>
   );
 }
