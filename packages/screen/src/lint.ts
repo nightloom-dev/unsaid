@@ -39,6 +39,34 @@ function queriedTool(statements: Statements, node: ASTNode | undefined): string 
   return target?.k === 'Comp' && target.name === 'Query' ? str(target.args[0]) : null;
 }
 
+/** The statement a reference names; any other node as it is. */
+const resolve = (statements: Statements, node: ASTNode | undefined) => (node?.k === 'Ref' ? statements.get(node.n) : node);
+
+/** The group id of `Query("group", {id})`, through a reference. */
+function groupIdOf(statements: Statements, node: ASTNode | undefined): string | null {
+  const query = resolve(statements, node);
+  return query?.k === 'Comp' && query.name === 'Query' && str(query.args[0]) === 'group' ? str(entry(query.args[1], 'id')) : null;
+}
+
+/**
+ * A card's `intend` and `flag` act on the card's own group: every step is `@Run` of that group's query or of
+ * `Mutation(tool, {group: <its id>})`, and one step is that mutation. Otherwise a program could wire one card's
+ * "This is intended" to another group, or swap intend and flag.
+ */
+function checkCardAction(statements: Statements, card: Comp, slot: number, tool: string, shape: string[]) {
+  const action = resolve(statements, card.args[slot]);
+  if (!action || action.k === 'Null') return;
+  const own = groupIdOf(statements, card.args[0]);
+  const steps = action.k === 'Comp' && action.name === 'Action' && action.args[0]?.k === 'Arr' ? action.args[0].els : [action];
+  const targets = steps.map((step) => (step.k === 'Comp' && step.name === 'Run' ? resolve(statements, step.args[0]) : undefined));
+  const acts = (t: ASTNode | undefined) =>
+    t?.k === 'Comp' && t.name === 'Mutation' && str(t.args[0]) === tool && str(entry(t.args[1], 'group')) === own;
+  const refreshes = (t: ASTNode | undefined) => t !== undefined && own !== null && groupIdOf(statements, t) === own;
+  if (own === null || !targets.some(acts) || !targets.every((t) => acts(t) || refreshes(t))) {
+    shape.push(`GroupCard: ${slot === 3 ? 'intend' : 'flag'} must run ${tool} on the card's own group`);
+  }
+}
+
 /** Checks one call; marks the strings that stand as ids, so the text rules leave them alone. Shape errors need the whole program. */
 function checkCall(node: Comp, known: Known, statements: Statements, ids: Set<ASTNode>, shown: Set<string>, errors: string[], shape: string[], bindings: Bindings) {
   const [first, second, third] = node.args;
@@ -76,6 +104,10 @@ function checkCall(node: Comp, known: Known, statements: Statements, ids: Set<AS
     else bindings.controls.set(str(first) ?? '', second.n);
   } else if ((Object.hasOwn(groupViews, node.name) || node.name === 'GroupCard') && queriedTool(statements, first) !== 'group') {
     shape.push(`${node.name}: group must be a group query`);
+  }
+  if (node.name === 'GroupCard') {
+    checkCardAction(statements, node, 3, 'mark_intended', shape);
+    checkCardAction(statements, node, 4, 'flag', shape);
   }
 }
 

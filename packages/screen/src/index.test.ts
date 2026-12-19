@@ -59,6 +59,23 @@ describe('lint', () => {
     expect(errorsOf(swap('args: [$p0, $p1]', 'args: [$p1, $p0]'))).toContain('Console: control line is bound to $p0, the probe reads $p1');
   });
 
+  it('rejects a card whose intend or flag acts on another group, or on the wrong tool', () => {
+    const [c, d] = [CELLS.id, DATE.id];
+    // Card 0's "This is intended" marks group 1: it would move group 1 out of unsaid with no quote shown.
+    expect(errorsOf(swap('Action([@Run(i0), @Run(g0)])', 'Action([@Run(i1), @Run(g0)])'))).toContain(
+      "GroupCard: intend must run mark_intended on the card's own group",
+    );
+    expect(errorsOf(swap(`i0 = Mutation("mark_intended", {group: "${c}"})`, `i0 = Mutation("mark_intended", {group: "${d}"})`))).toContain(
+      "GroupCard: intend must run mark_intended on the card's own group",
+    );
+    // intend and flag swapped.
+    const swapped = errorsOf(swap('Action([@Run(i0), @Run(g0)]), @Run(f0))', 'Action([@Run(f0), @Run(g0)]), @Run(i0))'));
+    expect(swapped).toContain("GroupCard: intend must run mark_intended on the card's own group");
+    expect(swapped).toContain("GroupCard: flag must run flag on the card's own group");
+    // A plain @Run of the right mutation, without the refresh, is fine.
+    expect(errorsOf(swap('Action([@Run(i0), @Run(g0)])', '@Run(i0)'))).toEqual([]);
+  });
+
   it('rejects a cut-off or rootless program, and checks statements root does not reach', () => {
     expect(errorsOf(SCREEN.slice(0, SCREEN.length - 20)).length).toBeGreaterThan(0);
     expect(errorsOf(SCREEN.replace(/^root = .*\n/, '')).join()).toMatch(/root/);
