@@ -31,7 +31,7 @@ export function beforeCall(seed: number): void {
   reached = null;
 }
 export function afterCall(): void {
-  for (const id of timers) clearTimeout(id);
+  for (const id of timers) clearTimeout(id as never);
   timers.clear();
 }
 
@@ -166,12 +166,12 @@ export function install(env: { frozenNow: number; timeZone: string; locale: stri
   // Timers live only as long as the call that made them.
   const [realTimeout, realInterval] = [setTimeout, setInterval];
   scope['setTimeout'] = (fn: (...a: unknown[]) => void, ms?: number, ...args: unknown[]) => {
-    const id: number = realTimeout(() => (timers.delete(id), fn(...args)), ms);
+    const id = realTimeout(() => (timers.delete(id), fn(...args)), ms) as unknown as number;
     timers.add(id);
     return id;
   };
   scope['setInterval'] = (fn: (...a: unknown[]) => void, ms?: number, ...args: unknown[]) => {
-    const id: number = realInterval(fn, ms, ...args);
+    const id = realInterval(fn, ms, ...args) as unknown as number;
     timers.add(id);
     return id;
   };
@@ -190,7 +190,7 @@ const NODE = new Set(['process', 'require', 'Buffer', '__dirname', '__filename',
 /** A thrown error that means the code reached for something the sandbox does not have, read from its name and message. */
 export function blockedBy(name: string, message: string): CannotRun | null {
   if (name === 'EvalError') return { code: 'eval', detail: 'eval' };
-  if (name === 'TypeError' && message.startsWith('Failed to fetch dynamically imported module')) return { code: 'network', detail: 'import()' };
+  if (name === 'TypeError' && message.startsWith('Failed to fetch dynamically imported module')) return { code: 'network', detail: 'dynamic import' };
   if (name === 'TypeError' && message.startsWith('Failed to fetch')) return { code: 'network', detail: 'fetch' };
   const missing = name === 'ReferenceError' ? /^(\S+) is not defined$/.exec(message)?.[1] : undefined;
   if (missing && DOM.has(missing)) return { code: 'dom', detail: missing };

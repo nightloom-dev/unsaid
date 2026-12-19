@@ -26,7 +26,7 @@ export type WorkerMessage = { ready: true; exports: string[] } | { ready: true; 
 type Fn = (...args: unknown[]) => unknown;
 const scope = globalThis as unknown as {
   postMessage(message: WorkerMessage): void;
-  addEventListener(type: string, listener: (event: Event & Partial<ErrorEvent & MessageEvent>) => void): void;
+  addEventListener(type: string, listener: (event: { data?: unknown; error?: unknown; preventDefault(): void }) => void): void;
 };
 const post = scope.postMessage.bind(scope);
 let exports: Record<string, Fn> | null = null;

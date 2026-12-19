@@ -46,7 +46,11 @@ for (const [name, hero, specs] of cases) {
     const t0 = Date.now();
     expect(await start(page, sides, hero.path, [pair.new.exportName])).toBeNull();
     const buildMs = Date.now() - t0;
-    const report = await page.evaluate(({ pair, plan }) => window.engine.core.run(pair, plan, window.exec!, { now: () => performance.now() }), { pair, plan });
+    const input: { pair: unknown; plan: unknown } = { pair, plan };
+    const report = (await page.evaluate(
+      (a) => window.engine.core.run(a.pair as typeof pair, a.plan as typeof plan, window.exec!, { now: () => performance.now() }) as Promise<unknown>,
+      input,
+    )) as FunctionReport;
     const ms = Date.now() - t0;
 
     const minimal = report.groups.map((g) => `${g.kind} ${g.path} ${JSON.stringify(g.minimal.args)} → ${JSON.stringify(g.minimal.old)} | ${JSON.stringify(g.minimal.new)}`);
