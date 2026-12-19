@@ -142,7 +142,11 @@ const rules = [
     name: "packages-are-imported-through-their-index",
     comment: "One entry per module: outside a package only its src/index.ts is visible.",
     from: { path: "^(packages/[^/]+|[^/]+)/" },
-    to: { path: "^packages/[^/]+/", pathNot: ["^$1/", "^packages/[^/]+/src/index\\.ts$"] },
+    to: {
+      path: "^packages/[^/]+/",
+      // The core's fixtures entry serves the web's unit tests too; no-fixtures-in-prod keeps it out of everything else.
+      pathNot: ["^$1/", "^packages/[^/]+/src/index\\.ts$", "^packages/core/src/fixtures/index\\.ts$"],
+    },
   },
   {
     name: "modules-are-imported-through-their-index",

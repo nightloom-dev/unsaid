@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Writes web/public/gallery/<slug>.json, one gallery hero, from a recording of a live analysis.
+#
+# The recording itself is made by hand, once per hero: it needs the live server with the model key (every uncached
+# step is a paid model call) and a browser, because pull request code runs only in the browser sandbox (INV-1).
+#   1. Start both dev servers, the server with ANTHROPIC_API_KEY in its environment:
+#        npm run dev -w server      npm run dev -w web
+#   2. Open the hero's pull request in the app (http://localhost:5273) and wait for the verdict.
+#   3. Save { snapshot, steps } as JSON, where snapshot is the analysis state's `snapshot` and steps is the
+#      pipeline's `recording()` (step answers by step key). Check that every function has a model screen.
+#   4. scripts/record-gallery <slug> <recording.json>
+#   5. Open the hero in gallery mode with /api blocked (AC-20): the verdict, labels and screens must be the same.
+# A gallery answer is found by its step key, so it must come from the same engine version (ENGINE_VERSION).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [[ $# -ne 2 ]]; then
+  echo "usage: scripts/record-gallery <slug> <recording.json>" >&2
+  exit 2
+fi
+
+SLUG="$1" RECORDING="$2" MODEL="${MODEL:-claude-sonnet-5-5}" node --input-type=module -e '
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { ENGINE_VERSION, galleryFileSchema } from "./packages/api/src/index.ts";
+
+const { SLUG: slug, RECORDING: recording, MODEL: model } = process.env;
+const { snapshot, steps } = JSON.parse(readFileSync(recording, "utf8"));
+const file = galleryFileSchema.parse({ slug, snapshot, recordedAt: new Date().toISOString(), model, engine: ENGINE_VERSION, steps });
+mkdirSync("web/public/gallery", { recursive: true });
+writeFileSync(`web/public/gallery/${slug}.json`, `${JSON.stringify(file, null, 2)}\n`);
+console.log(`web/public/gallery/${slug}.json: ${Object.keys(file.steps).length} step answers`);
+'

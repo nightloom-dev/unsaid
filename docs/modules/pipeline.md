@@ -1,0 +1,28 @@
+# pipeline
+
+**Purpose.** One analysis from a pull request to its verdict, for the screens: fetch → discover → build → plan → run → label → screen → done. It owns the analysis state and the tools a screen program calls.
+
+**Entry.** `web/src/pipeline/index.ts`.
+
+| Name | Shape |
+|---|---|
+| `start(ref: PrRef, mode: 'live' \| { gallery: GalleryFile })` | `Analysis { subscribe(listener) → unsubscribe, tools, recording(), cancel() }`. `subscribe` calls at once with the current state, then on every change |
+| `AnalysisState` | `{ stage, snapshot?, functions: FunctionState[], verdict?, error?, notice?, flagged }` |
+| `FunctionState` | `{ pair, progress?, report?, labels, screen: { text, streaming, source: 'model' \| 'default' } \| null, intended, resolved }` |
+| `Verdict` | `{ changes, described, unsaid, intended, notChecked, inputs, found, ran, cannotRun, notAnalysed }` |
+| `tools` | the Renderer's `toolProvider`: `group`, `probe`, `mark_intended`, `flag` (see `docs/modules/screen.md`) |
+| `loadGallery(slug)` | `/gallery/<slug>.json`, checked with `galleryFileSchema` |
+| `PR_LIMITS` | 12 functions run, 60 s per pull request, 200 ms per call |
+
+## Behaviour
+
+- **State.** Only `reduce(state, action)` changes it. Once the stage is `done`, `verdict` follows every change (a group marked intended moves out of described, unsaid or not checked). `found = ran + cannotRun + notAnalysed` always (INV-10): a function without a report counts as not analysed. `error` is set only when the analysis stops (`failed`: the pull request could not be read, discovery failed). `notice` says a model step was not available (`allowance-spent`, `upstream`, …); the analysis goes on without it. `flagged` is the group whose flag sheet the `flag` tool opened.
+- **Functions.** Static "cannot run" first, then the first 12 runnable functions; the rest are not analysed (`limit`). One build per side per changed file, one executor per file; a build that fails gives every function of the file a "cannot run" card. A function reached after 60 s is not analysed. Progress of each run arrives as `progress` on its function.
+- **Model steps.** Plan in pieces of 6 functions, while the bundles build; labels in pieces of 40 groups, after all runs; screens per function, in parallel, at most 20 groups each. A function that ran without groups gets the default screen without a request. Requests are cut to the caps of `packages/api` (`briefs.ts`), so the server never answers `too-large`.
+- **Screens.** `delta` appends, `reset` clears. Every delta is checked with `lint(…, { partial: true })` and the end with the full `lint` (INV-4); anything that fails, an `error` event, a refused request or `done { source: 'default' }` gives the default screen.
+- **Live and gallery.** Live mode asks GitHub through the adapters and the server through `/api/analysis/*`. Gallery mode takes the snapshot and every step answer from the file, found by `stepKey` of the same request; a missing answer degrades like a failed step. It makes no `/api` call (INV-8); files still come from jsDelivr, and the runs happen live. `recording()` gives the answers a run used, keyed by `stepKey`: the `steps` of a gallery file (`scripts/record-gallery`).
+- **Console.** `probe` runs on the executor of the function's file, which stays alive until `cancel()`. With every argument still `null` it answers `{}` without a call.
+
+## Adapters
+
+`createPipeline(adapters)` (in `analyse.ts`) takes `loadSnapshot`, `reader`, `build`, `createExecutor` (the outlines of `web/src/github`, `bundle`, `sandbox`), `fetch` and `now`. `adapters.ts` wires the real ones; until stream B's modules are merged it holds placeholders that reject, so `start` ends in `failed` with that message. Tests run the whole path on the core's heroes with `localExecutor` and a stand-in server.

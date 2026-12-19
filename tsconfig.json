@@ -1,5 +1,5 @@
 {
-  // Node side: the Vercel function, the server, the packages (tests included) and tool configs.
+  // Node side: the Vercel function, the server, the packages (tests included), the web unit tests and tool configs.
   // The Vercel Node builder compiles api/ with this file: it reads "module" from here, not
   // from the base, and needs rewriteRelativeImportExtensions (in the base) to turn the
   // ".ts" import paths into ".js".
@@ -9,5 +9,5 @@
     "moduleResolution": "bundler",
     "types": ["node"]
   },
-  "include": ["api", "server", "packages", "web/vite.config.ts", "vitest.config.ts"]
+  "include": ["api", "server", "packages", "web/src/**/*.test.ts", "web/vite.config.ts", "vitest.config.ts"]
 }
