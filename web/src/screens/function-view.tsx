@@ -21,10 +21,10 @@ interface Program {
 }
 
 /** The model's program while it passes lint (the streaming lint while it streams), else the default for every group. */
-function programOf(fn: FunctionState, broken: boolean): Program {
+function programOf(fn: FunctionState, refused: boolean): Program {
   const groups = fn.report?.groups ?? [];
   const screen = fn.screen;
-  if (screen?.source === "model" && !broken) {
+  if (screen?.source === "model" && !refused) {
     const known = { functionId: fn.pair.id, groupIds: groups.map((g) => g.id), params: fn.pair.params.map((p) => p.name) };
     if (lint(screen.text, known, { partial: screen.streaming }).ok) return { ...screen, source: "model" };
   }
@@ -52,11 +52,11 @@ export function FunctionView({ fn, snapshot, tools, flagged, dismissFlag }: Func
   const { pair, report } = fn;
   const groups = report?.groups ?? [];
   const [load, setLoad] = useState<ScreenData["load"]>({ args: undefined, n: 0 });
-  const [broken, setBroken] = useState(false);
+  const [refused, setRefused] = useState(false);
   const [hasRoot, setHasRoot] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const provider = useMemo(() => withProbeFailures(tools), [tools]);
-  const program = useMemo(() => programOf(fn, broken), [fn, broken]);
+  const program = useMemo(() => programOf(fn, refused), [fn, refused]);
 
   // "Load this input": the console takes the arguments; bring it into view with its first field focused.
   useEffect(() => {
@@ -69,7 +69,7 @@ export function FunctionView({ fn, snapshot, tools, flagged, dismissFlag }: Func
   // A model program the Renderer cannot parse or render gives way to the default screen. Query failures are no reason.
   const onError = (errors: OpenUIError[]) => {
     if (program.source === "model" && errors.some((e) => e.severity !== "warning" && (e.source === "parser" || e.source === "runtime"))) {
-      setBroken(true);
+      setRefused(true);
     }
   };
 
