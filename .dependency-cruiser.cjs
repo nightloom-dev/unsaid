@@ -21,9 +21,19 @@ const rules = [
     to: { dependencyTypes: ["core"] },
   },
   {
-    name: "codec-and-screen-import-nothing-in-the-repo",
-    from: { path: "^packages/(codec|screen)/" },
-    to: { path: REPO, pathNot: "^packages/$1/" },
+    name: "codec-imports-nothing-in-the-repo",
+    from: { path: "^packages/codec/" },
+    to: { path: REPO, pathNot: "^packages/codec/" },
+  },
+  {
+    name: "screen-imports-only-api-types",
+    from: { path: "^packages/screen/" },
+    to: { path: REPO, pathNot: "^packages/(screen|api)/" },
+  },
+  {
+    name: "screen-imports-api-as-types-only",
+    from: { path: "^packages/screen/" },
+    to: { path: "^packages/api/", dependencyTypesNot: ["type-only"] },
   },
   {
     name: "core-imports-only-codec",
@@ -70,7 +80,7 @@ const rules = [
     comment:
       "The Vercel Node builder compiles each .ts file to .js in place, so a package name whose " +
       '"exports" points at a .ts file does not load in the function. The web may use the names.',
-    from: { path: "^(api|server|packages/(api|screen))/" },
+    from: { path: "^(api|server|packages/(api|screen|core|codec))/" },
     to: { dependencyTypes: ["aliased-workspace"] },
   },
 

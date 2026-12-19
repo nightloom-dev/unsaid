@@ -2,9 +2,11 @@
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { handle } from "./src/index.ts";
+import { createHandler, depsFromEnv } from "./src/index.ts";
 
 const PORT = 8887;
+// The local Vite origin, unless ALLOWED_ORIGIN says otherwise.
+const handle = createHandler(depsFromEnv({ ...process.env, ALLOWED_ORIGIN: process.env.ALLOWED_ORIGIN || "http://localhost:5273" }));
 
 createServer(async (req, res) => {
   try {
