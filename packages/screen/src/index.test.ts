@@ -56,6 +56,7 @@ describe('lint', () => {
     expect(errorsOf(swap('CellGrid(g0)', `CellGrid("${CELLS.id}")`))).toContain('CellGrid: group must be a group query');
     expect(errorsOf(swap('args: [$p0, $p1]', 'args: [$p0]')).join()).toMatch(/one \$variable per parameter/);
     expect(errorsOf(swap('TextInput("line", $p0)', 'TextInput("line", null)'))).toContain('TextInput: the value must be a $variable');
+    expect(errorsOf(swap('args: [$p0, $p1]', 'args: [$p1, $p0]'))).toContain('Console: control line is bound to $p0, the probe reads $p1');
   });
 
   it('rejects a cut-off or rootless program, and checks statements root does not reach', () => {

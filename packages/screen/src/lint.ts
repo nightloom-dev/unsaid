@@ -24,6 +24,8 @@ const DIGIT = /\p{Nd}/u;
 
 type Comp = Extract<ASTNode, { k: 'Comp' }>;
 type Statements = Map<string, ASTNode>;
+/** The $variable each control writes, by parameter, and the $variables the probe query reads, in order. */
+type Bindings = { controls: Map<string, string>; probe: string[] };
 
 const str = (node: ASTNode | undefined): string | null => (node?.k === 'Str' ? node.v : null);
 
@@ -38,7 +40,7 @@ function queriedTool(statements: Statements, node: ASTNode | undefined): string 
 }
 
 /** Checks one call; marks the strings that stand as ids, so the text rules leave them alone. Shape errors need the whole program. */
-function checkCall(node: Comp, known: Known, statements: Statements, ids: Set<ASTNode>, shown: Set<string>, errors: string[], shape: string[]) {
+function checkCall(node: Comp, known: Known, statements: Statements, ids: Set<ASTNode>, shown: Set<string>, errors: string[], shape: string[], bindings: Bindings) {
   const [first, second, third] = node.args;
   const id = (arg: ASTNode | undefined, allowed: readonly string[], what: string): void => {
     const value = str(arg);
@@ -58,7 +60,7 @@ function checkCall(node: Comp, known: Known, statements: Statements, ids: Set<AS
       const bound = args?.k === 'Arr' && args.els.every((el) => el.k === 'StateRef');
       if (!bound || args.els.length !== known.params.length) {
         shape.push('probe: args must be one $variable per parameter, in parameter order');
-      }
+      } else bindings.probe = args.els.map((el) => (el.k === 'StateRef' ? el.n : ''));
     }
   } else if (node.name === 'Mutation') {
     id(first, MUTATION_TOOLS, 'mutation tool');
@@ -71,6 +73,7 @@ function checkCall(node: Comp, known: Known, statements: Statements, ids: Set<AS
   } else if (Object.hasOwn(controls, node.name)) {
     id(first, known.params, 'parameter');
     if (second?.k !== 'StateRef') shape.push(`${node.name}: the value must be a $variable`);
+    else bindings.controls.set(str(first) ?? '', second.n);
   } else if ((Object.hasOwn(groupViews, node.name) || node.name === 'GroupCard') && queriedTool(statements, first) !== 'group') {
     shape.push(`${node.name}: group must be a group query`);
   }
@@ -99,11 +102,17 @@ export function lint(program: string, known: Known, { partial = false } = {}): L
   const statements: Statements = new Map(split(tokenize(program)).map((s) => [s.id, parseExpression(s.tokens)]));
   const ids = new Set<ASTNode>();
   const shown = new Set<string>();
+  const bindings: Bindings = { controls: new Map(), probe: [] };
   for (const ast of statements.values()) {
     walkAST(ast, (node) => {
-      if (node.k === 'Comp') checkCall(node, known, statements, ids, shown, errors, shape);
+      if (node.k === 'Comp') checkCall(node, known, statements, ids, shown, errors, shape, bindings);
     });
   }
+  // The console writes each parameter's value into its control's $variable: the probe must read that one.
+  known.params.forEach((param, i) => {
+    const bound = bindings.controls.get(param);
+    if (bound && bindings.probe.length && bound !== bindings.probe[i]) shape.push(`Console: control ${param} is bound to ${bound}, the probe reads ${bindings.probe[i]}`);
+  });
   for (const ast of statements.values()) {
     walkAST(ast, (node) => {
       if (node.k === 'Num') errors.push(`number literal ${node.v}`);
