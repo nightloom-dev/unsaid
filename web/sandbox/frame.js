@@ -8,25 +8,37 @@
 // host → frame: { id, op: "load", side, code, startMs, limits } → { id, exports } or { id, failure }
 //               { id, op: "call", side, name, batch, timeoutMs } → { id, outcomes: string[] }
 // Calls of one side run one batch at a time, in the order they came.
-// Before the first answer the frame checks its own policy: a probe Worker, and a Worker the probe starts, each try to
-// fetch a data: URL. If either gets through, the policy does not hold in this browser and the frame refuses to run
-// anything: its hello is { id: 0, refused }.
+// Before the first answer the frame checks its own policy: a probe Worker, and a Worker the probe starts, each fetch a
+// data: URL and an https: URL on an unroutable host (0.0.0.0, port 9, so nothing leaves the machine even if allowed).
+// The https: fetch counts as cut only when the policy reports a violation for it; any other result counts as reached.
+// If anything is reached, the policy does not hold in this browser and the frame refuses to run anything: its hello
+// is { id: 0, refused }.
 (() => {
   const OVERSIZE = '{"kind":"throw","name":"Sandbox","message":"outcome too large or malformed"}';
   const TIMEOUT = '{"kind":"timeout"}';
   const sides = {};
   let port;
 
-  const PROBE = `
-    const tryFetch = () => fetch.call(self, "data:,x").then(() => "reached", () => "cut");
+  const CHECK = `
+    const check = async () => {
+      const data = await fetch("data:,x").then(() => "reached", () => "cut");
+      const violated = new Promise((resolve) =>
+        addEventListener("securitypolicyviolation", (e) => String(e.blockedURI).startsWith("https://0.0.0.0") && resolve("cut")));
+      const https = await Promise.race([
+        violated,
+        fetch("https://0.0.0.0:9/unsaid-self-check").then(() => "reached", () => new Promise((resolve) => setTimeout(resolve, 1000, "reached"))),
+      ]);
+      return data === "cut" && https === "cut" ? "cut" : "reached";
+    };`;
+  const PROBE = `${CHECK}
     const nested = () => new Promise((resolve) => {
       try {
-        const w = new Worker(URL.createObjectURL(new Blob(['fetch("data:,x").then(() => postMessage("reached"), () => postMessage("cut"))'])));
+        const w = new Worker(URL.createObjectURL(new Blob([${JSON.stringify(CHECK)} + "check().then(postMessage)"])));
         w.onmessage = (e) => resolve(e.data);
         w.onerror = (e) => (e.preventDefault(), resolve("cut"));
       } catch { resolve("cut"); }
     });
-    Promise.all([tryFetch(), nested()]).then((results) => postMessage(results));`;
+    Promise.all([check(), nested()]).then((results) => postMessage(results));`;
   const selfCheck = () =>
     new Promise((resolve) => {
       let worker;
