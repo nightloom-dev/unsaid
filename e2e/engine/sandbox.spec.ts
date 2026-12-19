@@ -1,5 +1,9 @@
 /** The real bundler and the real sandbox on our own fixtures (no pull request code): network, time limit, surroundings, traps. */
+import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { Socket } from 'node:net';
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import type { Outcome } from '@unsaid/core';
 import { both, call, fixture, openEngine, start } from './engine.ts';
 
@@ -18,6 +22,22 @@ const blocked = (code: string, detail: string) => ({ kind: 'blocked', reason: { 
 
 test.beforeEach(async ({ page }) => openEngine(page));
 
+/** A WebSocket server on 127.0.0.1:5292 that accepts every upgrade and remembers it: the control for the socket probes. */
+async function socketServer() {
+  const upgrades: string[] = [];
+  const sockets = new Set<Socket>();
+  const server = createServer((_request, response) => response.writeHead(404).end());
+  server.on('upgrade', (request, socket: Socket) => {
+    upgrades.push(request.url ?? '');
+    sockets.add(socket);
+    const accept = createHash('sha1').update(`${request.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
+  });
+  await new Promise<void>((resolve) => server.listen(5292, '127.0.0.1', resolve));
+  const close = () => new Promise<void>((resolve) => (sockets.forEach((s) => s.destroy()), server.close(() => resolve())));
+  return { url: 'ws://127.0.0.1:5292/probe', upgrades, close };
+}
+
 test('values cross as codec values, errors and thrown values are outcomes', async ({ page }) => {
   expect(await start(page, both(files), STATE, ['echo', 'fail'])).toBeNull();
   const values = [{ $: 'date', iso: '2024-02-29T00:00:00.000Z' }, { $: 'bytes', type: 'Uint8Array', values: [1, 255] }, { $: 'bigint', value: '-7' }, { $$a: { $: 'nan' } }];
@@ -31,23 +51,33 @@ test('values cross as codec values, errors and thrown values are outcomes', asyn
 test('the sandbox has no network: every API is cut off and nothing reaches the server (AC-09)', async ({ page, context }) => {
   const hits: string[] = [];
   await context.route('**/probe/**', (route) => (hits.push(route.request().url()), route.fulfill({ status: 200, body: '/* probe */', headers: { 'access-control-allow-origin': '*' } })));
-  const sockets: string[] = [];
-  page.on('websocket', (ws) => sockets.push(ws.url()));
+  const socket = await socketServer();
+  try {
+    // Control: a Worker of the app page (no sandbox policy) does reach the route and the socket server, so a zero below means blocked.
+    const control = await page.evaluate(async (socketUrl) => {
+      const code = `fetch(location.origin.replace('blob:', '') + '/probe/control').then(
+        (r) => { const ws = new WebSocket(${JSON.stringify(socketUrl)}); ws.onopen = () => (ws.close(), postMessage([r.status, 'open'])); ws.onerror = () => postMessage([r.status, 'error']); },
+        (e) => postMessage(String(e)))`;
+      const worker = new Worker(URL.createObjectURL(new Blob([code])));
+      return new Promise((resolve) => (worker.onmessage = (e) => (worker.terminate(), resolve(e.data))));
+    }, socket.url);
+    expect([control, hits.length, socket.upgrades.length]).toStrictEqual([[200, 'open'], 1, 1]);
+    hits.length = 0;
+    socket.upgrades.length = 0;
+    await probeAll(page, socket.url);
+    expect([hits, socket.upgrades]).toStrictEqual([[], []]);
+  } finally {
+    await socket.close();
+  }
+});
 
-  // Control: a Worker of the app page (no sandbox policy) does reach the route, so a zero below means blocked.
-  const control = await page.evaluate(async () => {
-    const worker = new Worker(URL.createObjectURL(new Blob([`fetch(location.origin.replace('blob:', '') + '/probe/control').then((r) => postMessage(r.status), (e) => postMessage(String(e)))`])));
-    return new Promise((resolve) => (worker.onmessage = (e) => resolve(e.data)));
-  });
-  expect([control, hits.length]).toStrictEqual([200, 1]);
-  hits.length = 0;
-
+async function probeAll(page: Page, socketUrl: string): Promise<void> {
   // fetchAround (a prototype method) and nested (a Worker the code starts, which has no traps) go around the traps:
   // for them only the frame's policy stands between the code and the route.
   const names = ['fetchUrl', 'fetchCaught', 'fetchAround', 'nested', 'xhr', 'webSocket', 'eventSource', 'scripts', 'dynamicImport'];
   expect(await start(page, both(files), PROBE, names, { callTimeoutMs: 3000 })).toBeNull();
   const url = new URL('/probe/x.js', page.url()).href;
-  const outcomes = await Promise.all(names.map((name) => call(page, 'old', PROBE, name, [[url]])));
+  const outcomes = await Promise.all(names.map((name) => call(page, 'old', PROBE, name, [[url, socketUrl]])));
   expect(outcomes.flat()).toStrictEqual([
     blocked('network', 'fetch'),
     blocked('network', 'fetch'),
@@ -60,8 +90,7 @@ test('the sandbox has no network: every API is cut off and nothing reaches the s
     blocked('network', 'dynamic import'),
   ]);
   await page.waitForTimeout(500);
-  expect([hits, sockets]).toStrictEqual([[], []]);
-});
+}
 
 test('forged messages and huge values never reach the host as objects; the page stays responsive', async ({ page }) => {
   const FORGE = 'src/forge.ts';

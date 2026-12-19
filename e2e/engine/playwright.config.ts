@@ -22,6 +22,8 @@ const engines = [
 export default defineConfig({
   ...base,
   testDir: '.',
+  // One at a time: the network spec's socket server takes 127.0.0.1:5292, and each engine runs that spec.
+  workers: 1,
   projects: [...(base.projects ?? []), ...engines],
   use: { ...base.use, baseURL: 'http://127.0.0.1:5291' },
   webServer: {
