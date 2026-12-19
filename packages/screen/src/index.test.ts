@@ -59,7 +59,7 @@ describe('lint', () => {
     expect(errorsOf(swap('args: [$p0, $p1]', 'args: [$p1, $p0]'))).toContain('Console: control line is bound to $p0, the probe reads $p1');
   });
 
-  it('rejects a card whose intend or flag acts on another group, or on the wrong tool', () => {
+  it('rejects a card whose intend or flag acts on another group, or runs the other tool', () => {
     const [c, d] = [CELLS.id, DATE.id];
     // Card 0's "This is intended" marks group 1: it would move group 1 out of unsaid with no quote shown.
     expect(errorsOf(swap('Action([@Run(i0), @Run(g0)])', 'Action([@Run(i1), @Run(g0)])'))).toContain(
