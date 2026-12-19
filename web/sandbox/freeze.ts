@@ -117,6 +117,21 @@ function fixTimeZone(RealDate: DateConstructor, now: number, timeZone: string, l
     Object.defineProperties(Fixed, { prototype: { value: Real.prototype }, name: { value: name }, supportedLocalesOf: { value: Real.supportedLocalesOf } });
     intl[name] = Fixed;
   }
+  // `format()` and `formatToParts()` with no date read the clock: they get the frozen now instead.
+  const dtf = (intl['DateTimeFormat'] as { prototype: Record<string, (...a: unknown[]) => unknown> }).prototype;
+  const formatOf = Object.getOwnPropertyDescriptor(dtf, 'format')?.get;
+  if (formatOf) {
+    define(dtf, 'format', {
+      get(this: object) {
+        const format = formatOf.call(this) as (date?: unknown) => string;
+        return (date?: unknown) => format(date === undefined ? now : date);
+      },
+    });
+  }
+  const toParts = dtf['formatToParts'];
+  if (typeof toParts === 'function') {
+    define(dtf, 'formatToParts', { writable: true, value: function (this: object, date?: unknown) { return toParts.call(this, date === undefined ? now : date); } });
+  }
   const withLocale = (target: object, name: string, at: number) => {
     const fn = (target as Record<string, (...a: unknown[]) => unknown>)[name];
     if (typeof fn !== 'function') return;
@@ -197,6 +212,12 @@ export function install(env: { frozenNow: number; timeZone: string; locale: stri
   const performanceProto = Object.getPrototypeOf(performance) as object;
   define(performanceProto, 'now', { value: () => 0, writable: true });
   define(performanceProto, 'timeOrigin', { get: () => env.frozenNow });
+  // Other readings of the clock that are cheap to fix: a mark without a start time, and every event's time stamp.
+  const mark = (performanceProto as Record<string, (...a: unknown[]) => unknown>)['mark'];
+  if (typeof mark === 'function') {
+    define(performanceProto, 'mark', { writable: true, value: function (this: unknown, name: unknown, options?: { startTime?: number }) { return mark.call(this, name, { ...options, startTime: options?.startTime ?? 0 }); } });
+  }
+  define(Event.prototype, 'timeStamp', { get: () => 0 });
   fixTemporal(env);
 
   // Timers live only as long as the call that made them.
@@ -220,15 +241,18 @@ export function install(env: { frozenNow: number; timeZone: string; locale: stri
   define(scope, 'indexedDB', { get: () => { throw reach('database', 'indexedDB'); } });
 }
 
+const FAILED_IMPORT = /^(?:Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed)/;
+const FAILED_FETCH = /^(?:Failed to fetch|NetworkError when attempting to fetch resource|Load failed)/;
 const DOM = new Set(['document', 'window', 'localStorage', 'sessionStorage', 'history', 'alert']);
 const NODE = new Set(['process', 'require', 'Buffer', '__dirname', '__filename', 'global']);
 
 /** A thrown error that means the code reached for something the sandbox does not have, read from its name and message. */
 export function blockedBy(name: string, message: string): CannotRun | null {
   if (name === 'EvalError') return { code: 'eval', detail: 'eval' };
-  if (name === 'TypeError' && message.startsWith('Failed to fetch dynamically imported module')) return { code: 'network', detail: 'dynamic import' };
-  if (name === 'TypeError' && message.startsWith('Failed to fetch')) return { code: 'network', detail: 'fetch' };
-  const missing = name === 'ReferenceError' ? /^(\S+) is not defined$/.exec(message)?.[1] : undefined;
+  // The same reach in every engine's words (Chromium, Firefox, WebKit), so a reason never depends on the visitor's browser.
+  if (name === 'TypeError' && FAILED_IMPORT.test(message)) return { code: 'network', detail: 'dynamic import' };
+  if (name === 'TypeError' && FAILED_FETCH.test(message)) return { code: 'network', detail: 'fetch' };
+  const missing = name === 'ReferenceError' ? (/^(\S+) is not defined$/.exec(message) ?? /^Can't find variable: (\S+)$/.exec(message))?.[1] : undefined;
   if (missing && DOM.has(missing)) return { code: 'dom', detail: missing };
   if (missing && NODE.has(missing)) return { code: 'node-builtin', detail: missing };
   return null;
