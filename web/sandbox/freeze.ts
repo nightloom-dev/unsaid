@@ -22,7 +22,7 @@ export const defineOwn = Object.defineProperty;
 /** A data property descriptor without a prototype: no `get`, `set` or `value` of `Object.prototype` is read into it. */
 export const own = (value: unknown): PropertyDescriptor =>
   ({ __proto__: null, value, writable: true, enumerable: true, configurable: true }) as PropertyDescriptor;
-const keepTimer = (id: number) => defineOwn(timers, timers.length, { value: id, writable: true, enumerable: true, configurable: true });
+const keepTimer = (id: number) => defineOwn(timers, timers.length, own(id));
 const scope = globalThis as unknown as Record<string, unknown>;
 
 /** Records the first cut-off API of the current call and gives the error to throw. */

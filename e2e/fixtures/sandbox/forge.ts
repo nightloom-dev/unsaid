@@ -160,3 +160,9 @@ export function patchSpecies(): string {
   Object.defineProperty(Promise, Symbol.species, { configurable: true, get: refuse });
   return 'patched';
 }
+
+/** `Object.prototype.get`: an ordinary descriptor literal would inherit it and become invalid next to its `value`. */
+export function patchDescriptors(): string {
+  Object.defineProperty(Object.prototype, 'get', { configurable: true, value: undefined });
+  return 'patched';
+}
