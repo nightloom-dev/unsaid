@@ -17,7 +17,7 @@ import { decode, encode, show } from '@unsaid/codec';
 import type { Encoded } from '@unsaid/codec';
 import type { Outcome } from '@unsaid/core';
 import { OUTCOME_CHARS, OVERSIZE, RANDOM_SEED, RUN_ENV } from './env.ts';
-import { afterCall, beforeCall, blockedBy, install, reach, reachedInCall } from './freeze.ts';
+import { afterCall, beforeCall, blockedBy, defineOwn, install, own, reach, reachedInCall } from './freeze.ts';
 
 /** A message from the frame on the private port: run these inputs through one export, one after another. */
 export interface CallMessage {
@@ -43,7 +43,8 @@ const toText = String;
 const ErrorClass = Error;
 const ERROR_PROTOTYPE = Error.prototype;
 const uncurry = (fn: unknown) => Function.prototype.call.bind(fn as Fn) as (self: unknown, ...args: unknown[]) => unknown;
-// The promise machinery, so no `then` or `constructor` of the code under test ever handles a value of the runtime.
+// The promise machinery. With an own `constructor` of undefined on the runtime's promise (see `callOne`), the captured
+// `then` reads no `Promise.prototype.constructor` and no `Promise[Symbol.species]` of the code under test.
 const PromiseClass = Promise;
 const then = uncurry(Promise.prototype.then);
 const dataOf = uncurry(describe(MessageEvent.prototype, 'data')?.get);
@@ -127,8 +128,10 @@ function thrown(value: unknown): Outcome {
 
 /**
  * One call, ended through `done` with the outcome text. No `async` and no `await`: only the function's own result goes
- * through a promise (resolved by the captured class, watched with the captured `then`); the outcome is made and sent
- * synchronously in the callback, so it never meets a `then` getter, a `Promise.prototype.constructor` or a species.
+ * through a promise, made by the captured class and watched with the captured `then`. That promise has an own
+ * `constructor` of undefined, so `then` takes the plain Promise and never runs a `constructor` or species getter of the
+ * code under test. The outcome is made and sent synchronously in the callback, so it never meets a `then` getter either.
+ * The function's own result may be a thenable of its own; resolving it runs that code, which only shapes its own result.
  */
 function callOne(fn: Fn, args: Encoded[], done: (text: string) => void): void {
   beforeCall(RANDOM_SEED);
@@ -152,7 +155,9 @@ function callOne(fn: Fn, args: Encoded[], done: (text: string) => void): void {
   try {
     const decoded: unknown[] = [];
     for (let i = 0; i < args.length; i += 1) decoded[i] = decode(args[i] as Encoded);
-    then(new PromiseClass((resolve) => resolve(apply(fn, undefined, decoded))), ok, (error: unknown) => finish(thrown(error)));
+    const result = new PromiseClass((resolve) => resolve(apply(fn, undefined, decoded)));
+    defineOwn(result, 'constructor', own(undefined));
+    then(result, ok, (error: unknown) => finish(thrown(error)));
   } catch (error) {
     finish(thrown(error));
   }

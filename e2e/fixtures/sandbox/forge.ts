@@ -151,3 +151,12 @@ export function patchTimers(): string {
 }
 export const leaveTimer = (): string => (setTimeout(() => (late += 1), 0), 'set');
 export const lateCount = (): number => late;
+/** `Promise.prototype.constructor` and `Promise[Symbol.species]` getters that throw: would make the runtime's `then` throw an error of the code's choosing. */
+export function patchSpecies(): string {
+  const refuse = () => {
+    throw new RangeError('species says no');
+  };
+  Object.defineProperty(Promise.prototype, 'constructor', { configurable: true, get: refuse });
+  Object.defineProperty(Promise, Symbol.species, { configurable: true, get: refuse });
+  return 'patched';
+}
