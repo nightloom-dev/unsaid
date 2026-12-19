@@ -78,6 +78,13 @@ test('forged messages and huge values never reach the host as objects; the page 
   expect(Date.now() - t0).toBeLessThan(20_000);
 });
 
+test('the frame checks its policy before it runs anything, and refuses one that lets a Worker reach the network', async ({ page }) => {
+  const hello = (extra: string) =>
+    page.evaluate((extra) => window.engine.frameHello((hash) => window.engine.frameCsp(hash) + extra), extra) as Promise<unknown>;
+  expect(await hello('')).toStrictEqual({ id: 0 });
+  expect(await hello('; connect-src data:')).toStrictEqual({ id: 0, refused: 'a Worker reached the network' });
+});
+
 test('eval, the DOM, Node globals and location are blocked with their reason', async ({ page }) => {
   expect(await start(page, both(files), PROBE, ['indirectEval', 'newFunction', 'useDocument', 'useProcess', 'useLocation'])).toBeNull();
   const run = (name: string, args: string[]) => call(page, 'new', PROBE, name, [args]);

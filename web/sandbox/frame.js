@@ -8,11 +8,41 @@
 // host → frame: { id, op: "load", side, code, startMs, limits } → { id, exports } or { id, failure }
 //               { id, op: "call", side, name, batch, timeoutMs } → { id, outcomes: string[] }
 // Calls of one side run one batch at a time, in the order they came.
+// Before the first answer the frame checks its own policy: a probe Worker, and a Worker the probe starts, each try to
+// fetch a data: URL. If either gets through, the policy does not hold in this browser and the frame refuses to run
+// anything: its hello is { id: 0, refused }.
 (() => {
   const OVERSIZE = '{"kind":"throw","name":"Sandbox","message":"outcome too large or malformed"}';
   const TIMEOUT = '{"kind":"timeout"}';
   const sides = {};
   let port;
+
+  const PROBE = `
+    const tryFetch = () => fetch.call(self, "data:,x").then(() => "reached", () => "cut");
+    const nested = () => new Promise((resolve) => {
+      try {
+        const w = new Worker(URL.createObjectURL(new Blob(['fetch("data:,x").then(() => postMessage("reached"), () => postMessage("cut"))'])));
+        w.onmessage = (e) => resolve(e.data);
+        w.onerror = (e) => (e.preventDefault(), resolve("cut"));
+      } catch { resolve("cut"); }
+    });
+    Promise.all([tryFetch(), nested()]).then((results) => postMessage(results));`;
+  const selfCheck = () =>
+    new Promise((resolve) => {
+      let worker;
+      const done = (refused) => (clearTimeout(timer), worker?.terminate(), resolve(refused));
+      const timer = setTimeout(() => done("the network self-check did not finish"), 5000);
+      try {
+        worker = new Worker(URL.createObjectURL(new Blob([PROBE], { type: "text/javascript" })));
+        worker.onmessage = (e) => {
+          const [direct, nested] = Array.isArray(e.data) ? e.data : [];
+          done(direct !== "cut" ? "a Worker reached the network" : nested !== "cut" ? "a nested Worker reached the network" : null);
+        };
+        worker.onerror = (e) => (e.preventDefault(), done("the self-check Worker did not start"));
+      } catch {
+        done("the self-check Worker did not start");
+      }
+    });
 
   const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
   const text = (value, max) => (typeof value === "string" && value.length <= max ? value : null);
@@ -132,9 +162,11 @@
   };
 
   // The host hands over one MessagePort; everything after that goes through it.
-  addEventListener("message", (e) => {
+  addEventListener("message", async (e) => {
     if (port || e.source !== parent || !e.ports[0]) return;
     port = e.ports[0];
+    const refused = await selfCheck();
+    if (refused) return port.postMessage({ id: 0, refused });
     port.onmessage = onHost;
     port.postMessage({ id: 0 });
   });

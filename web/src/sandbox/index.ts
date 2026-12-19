@@ -18,7 +18,7 @@ import { parseOutcome } from './outcome.ts';
 export { frameCsp } from './csp.ts';
 
 /** What the frame answers. Outcomes are JSON text, parsed and checked here. */
-type Reply = { id: number; outcomes?: unknown[] };
+type Reply = { id: number; outcomes?: unknown[]; refused?: unknown };
 /** What the host asks the frame to run; the frame adds a random id per batch. */
 type CallRequest = Omit<CallMessage, 'id'> & { op: 'call'; side: Side; timeoutMs: number };
 
@@ -73,7 +73,8 @@ export async function createExecutor(old: Built, next: Built, pairs: FunctionPai
     const hello = ask({}, HELLO_MS, 0);
     iframe.addEventListener('load', () => iframe.contentWindow?.postMessage('init', '*', [port2]), { once: true });
     document.body.append(iframe);
-    await hello;
+    const { refused } = await hello;
+    if (refused !== undefined) throw new Error(`the sandbox refused to run: ${String(refused)}`);
     const limits = { outcome: OUTCOME_CHARS, batch: BATCH_CHARS };
     const load = (side: Side, built: Built) => ask({ op: 'load', side, code: built.code, startMs: START_MS, limits }, START_MS + HELLO_MS);
     await Promise.all([load('old', old), load('new', next)]);
