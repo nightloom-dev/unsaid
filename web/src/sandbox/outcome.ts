@@ -5,25 +5,7 @@
  */
 import type { Encoded } from '@unsaid/codec';
 import type { CannotRunCode, Outcome } from '@unsaid/core';
-import { OUTCOME_CHARS, OVERSIZE } from '../../sandbox/env.ts';
-
-/** Every code, so a forged one is refused. A `Record` makes the compiler check the list is complete. */
-const CODES: Record<CannotRunCode, true> = {
-  added: true,
-  removed: true,
-  'unsupported-param': true,
-  'node-builtin': true,
-  'import-unresolved': true,
-  network: true,
-  dom: true,
-  'file-system': true,
-  database: true,
-  'hidden-state': true,
-  eval: true,
-  'build-failed': true,
-  'too-large': true,
-  limit: true,
-};
+import { BLOCKED, OUTCOME_CHARS, OVERSIZE } from '../../sandbox/env.ts';
 
 /** Deeper than the codec ever writes (it stops at 100), shallow enough for the recursive readers of the core. */
 const MAX_DEPTH = 128;
@@ -56,9 +38,9 @@ function wellFormed(value: unknown): Outcome | null {
   const reason = record(o['reason']);
   if (o['kind'] !== 'blocked' || reason === null) return null;
   const [code, detail] = [reason['code'], reason['detail']];
-  return typeof code === 'string' && Object.hasOwn(CODES, code) && typeof detail === 'string'
-    ? { kind: 'blocked', reason: { code: code as CannotRunCode, detail } }
-    : null;
+  // Only a reason the sandbox itself names (`BLOCKED`): never text of the code under test.
+  const known = typeof code === 'string' && Object.hasOwn(BLOCKED, code) ? BLOCKED[code as CannotRunCode] : undefined;
+  return typeof detail === 'string' && known?.includes(detail) ? { kind: 'blocked', reason: { code: code as CannotRunCode, detail } } : null;
 }
 
 /** One outcome from the sandbox's text, or `OVERSIZE` when the text is not a well-formed outcome within the limits. */

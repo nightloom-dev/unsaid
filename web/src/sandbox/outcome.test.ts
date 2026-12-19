@@ -25,6 +25,9 @@ describe('parseOutcome', () => {
       '{"kind":"throw","name":1,"message":"m"}',
       '{"kind":"blocked","reason":{"code":"pwned","detail":"x"}}',
       '{"kind":"blocked","reason":{"code":"toString","detail":"x"}}',
+      '{"kind":"blocked","reason":{"code":"dom","detail":"whatever the code likes"}}',
+      '{"kind":"blocked","reason":{"code":"limit","detail":"fetch"}}',
+      '{"kind":"blocked","reason":{"code":"network","detail":"constructor"}}',
       JSON.stringify({ kind: 'return', value: nested(200) }),
       JSON.stringify({ kind: 'return', value: 'x'.repeat(OUTCOME_CHARS) }),
     ]) {

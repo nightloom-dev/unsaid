@@ -5,6 +5,7 @@
  * its own; the traps only name what was tried.
  */
 import type { CannotRun, CannotRunCode } from '@unsaid/core';
+import { BLOCKED } from './env.ts';
 
 /** Thrown by a trap. The call ends `blocked` even when the code catches it. */
 export class Blocked extends Error {
@@ -243,17 +244,22 @@ export function install(env: { frozenNow: number; timeZone: string; locale: stri
 
 const FAILED_IMPORT = /^(?:Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed)/;
 const FAILED_FETCH = /^(?:Failed to fetch|NetworkError when attempting to fetch resource|Load failed)/;
-const DOM = new Set(['document', 'window', 'localStorage', 'sessionStorage', 'history', 'alert']);
-const NODE = new Set(['process', 'require', 'Buffer', '__dirname', '__filename', 'global']);
+const NOT_DEFINED = /^(\S+) is not defined$/;
+const CANT_FIND = /^Can't find variable: (\S+)$/;
+const DOM = new Set(BLOCKED.dom);
+const NODE = new Set(BLOCKED['node-builtin']);
+// Captured now: `blockedBy` runs after the module under test loaded, which may have redefined them.
+const exec = Function.prototype.call.bind(RegExp.prototype.exec) as (pattern: RegExp, text: string) => RegExpExecArray | null;
+const has = Function.prototype.call.bind(Set.prototype.has) as (set: Set<string>, item: string) => boolean;
 
 /** A thrown error that means the code reached for something the sandbox does not have, read from its name and message. */
 export function blockedBy(name: string, message: string): CannotRun | null {
   if (name === 'EvalError') return { code: 'eval', detail: 'eval' };
   // The same reach in every engine's words (Chromium, Firefox, WebKit), so a reason never depends on the visitor's browser.
-  if (name === 'TypeError' && FAILED_IMPORT.test(message)) return { code: 'network', detail: 'dynamic import' };
-  if (name === 'TypeError' && FAILED_FETCH.test(message)) return { code: 'network', detail: 'fetch' };
-  const missing = name === 'ReferenceError' ? (/^(\S+) is not defined$/.exec(message) ?? /^Can't find variable: (\S+)$/.exec(message))?.[1] : undefined;
-  if (missing && DOM.has(missing)) return { code: 'dom', detail: missing };
-  if (missing && NODE.has(missing)) return { code: 'node-builtin', detail: missing };
+  if (name === 'TypeError' && exec(FAILED_IMPORT, message) !== null) return { code: 'network', detail: 'dynamic import' };
+  if (name === 'TypeError' && exec(FAILED_FETCH, message) !== null) return { code: 'network', detail: 'fetch' };
+  const missing = name === 'ReferenceError' ? (exec(NOT_DEFINED, message) ?? exec(CANT_FIND, message))?.[1] : undefined;
+  if (missing !== undefined && has(DOM, missing)) return { code: 'dom', detail: missing };
+  if (missing !== undefined && has(NODE, missing)) return { code: 'node-builtin', detail: missing };
   return null;
 }

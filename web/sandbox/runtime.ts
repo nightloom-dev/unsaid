@@ -36,11 +36,12 @@ const scope = globalThis as unknown as {
 // Captured before the code under test runs. `uncurry(f)(self, ...args)` is `f.call(self, ...args)` without looking up
 // `call` again; a getter is uncurried from its descriptor.
 const { stringify } = JSON;
-const { keys: keysOf, getOwnPropertyDescriptor: describe } = Object;
+const { keys: keysOf, getOwnPropertyDescriptor: describe, getPrototypeOf: getPrototype } = Object;
 const { isArray } = Array;
 const { apply } = Reflect;
 const toText = String;
 const ErrorClass = Error;
+const ERROR_PROTOTYPE = Error.prototype;
 const uncurry = (fn: unknown) => Function.prototype.call.bind(fn as Fn) as (self: unknown, ...args: unknown[]) => unknown;
 // The promise machinery, so no `then` or `constructor` of the code under test ever handles a value of the runtime.
 const PromiseClass = Promise;
@@ -100,10 +101,18 @@ function pack(value: unknown): string {
   }
 }
 
+/** `instanceof Error` without `Symbol.hasInstance`: the prototype chain against the captured `Error.prototype`. */
+function isError(value: unknown): value is Error {
+  for (let o = typeof value === 'object' && value !== null ? getPrototype(value) : null; o !== null; o = getPrototype(o)) {
+    if (o === ERROR_PROTOTYPE) return true;
+  }
+  return false;
+}
+
 /** How a thrown value ends a call: `blocked` when it shows a reach for a cut-off API, otherwise `throw`. */
 function thrown(value: unknown): Outcome {
   try {
-    if (value instanceof ErrorClass) {
+    if (isError(value)) {
       const [name, message] = [toText(value.name), toText(value.message)];
       const reason = blockedBy(name, message);
       return reason ? { kind: 'blocked', reason } : { kind: 'throw', name, message };

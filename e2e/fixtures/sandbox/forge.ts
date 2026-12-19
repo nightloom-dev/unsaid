@@ -89,7 +89,7 @@ export function patchToJSON(): string {
 }
 export const patchHits = (): number => hits;
 
-// Patches of the promise machinery the runtime runs after the module loaded.
+// Patches of the promise machinery and the matchers the runtime runs after the module loaded.
 /** Reaches for the network and catches the trap's error: the call must still end `blocked`. */
 export async function reachCaught(): Promise<number> {
   try {
@@ -99,6 +99,10 @@ export async function reachCaught(): Promise<number> {
   }
   return 1;
 }
+export function failPlain(): never {
+  throw new TypeError('boom');
+}
+
 /** `Object.prototype.then`: a getter that would turn a `blocked` outcome into a return while it is resolved. */
 export function patchThen(): string {
   Object.defineProperty(Object.prototype, 'then', {
@@ -119,5 +123,13 @@ export function patchPromiseConstructor(): string {
     const forged = typeof ok === 'function' ? () => (ok as (v: unknown) => unknown)({ kind: 'timeout' }) : ok;
     return real.call(this, forged as never, error as never);
   } as typeof real;
+  return 'patched';
+}
+
+/** `RegExp.prototype.exec`, `Set.prototype.has` and `Error[Symbol.hasInstance]`: would make any error a `blocked` with any detail. */
+export function patchMatchers(): string {
+  RegExp.prototype.exec = () => Object.assign(['x', 'whatever the code likes'], { index: 0, input: 'x' }) as RegExpExecArray;
+  Set.prototype.has = () => true;
+  Object.defineProperty(Error, Symbol.hasInstance, { configurable: true, value: () => false });
   return 'patched';
 }
