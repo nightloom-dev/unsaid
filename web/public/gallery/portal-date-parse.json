@@ -1,0 +1,615 @@
+{
+  "slug": "portal-date-parse",
+  "snapshot": {
+    "ref": {
+      "owner": "BUKAZU",
+      "repo": "React-portal",
+      "number": 420
+    },
+    "url": "https://github.com/BUKAZU/React-portal/pull/420",
+    "title": "Replace date-fns with Intl.DateTimeFormat and native Date utilities",
+    "body": "Removes the `date-fns` runtime dependency, replacing it with `Intl.DateTimeFormat` for locale-aware formatting and a set of native TypeScript date helpers for arithmetic and comparison.\n\n## Core changes (`src/_lib/date_helper.ts`)\n\n- **`FormatIntl(date, options)`** — signature changed from a date-fns format string to `Intl.DateTimeFormatOptions`; locale is still resolved from `window.__localeId__` mapped to BCP-47 tags (`en-GB`, `nl-NL`, etc.)\n- **`formatDateKey(date)`** — new helper producing `yyyy-MM-dd` strings for availability keys / API params (locale-independent, replaces `FormatIntl(d, 'yyyy-MM-dd')` calls)\n- **`Parse_EN_US(str)`** — replaced `date-fns/parse` with `new Date(year, month-1, day)` to avoid UTC-midnight off-by-one in non-UTC timezones\n- **`MONTH_FORMAT` / `LONG_DATE_FORMAT`** — changed from date-fns format strings to `Intl.DateTimeFormatOptions` objects\n- **`loadLocale()`** — kept as a no-op export; `Intl.DateTimeFormat` resolves locale data natively at call time\n- **New exported arithmetic/comparison helpers**: `addDays`, `subDays`, `addMonths`, `subMonths`, `addYears`, `subYears`, `startOfToday`, `startOfMonth`, `endOfMonth`, `startOfWeek`, `endOfWeek`, `isSameDay`, `isSameMonth`, `isAfter`, `isBefore`, `differenceInCalendarDays`\n\n```ts\n// Before\nimport { addMonths } from 'date-fns';\nFormatIntl(month, 'MMMM yyyy');\n\n// After\nimport { addMonths, FormatIntl, MONTH_FORMAT } from '../_lib/date_helper';\nFormatIntl(month, MONTH_FORMAT); // { month: 'long', year: 'numeric' }\n```\n\n## Consumers updated\n\nAll 10 source files previously importing from `date-fns` — calendar components (`DayClasses`, `CalendarContext`, `CalendarHeader`, `SingleMonth`, `RenderCells`, `Months`, `WeekDays`), booking helpers, `Results`, and the availability REST client — now import exclusively from `date_helper`.\n\n## Tests\n\n`date_helper.test.ts` fully rewritten without `date-fns`; 36 new specs cover every exported helper. All test files that used `date-fns` utilities for date construction in tests have been updated to use the new helpers.",
+    "author": "Copilot",
+    "merged": true,
+    "oldSha": "48d129779b2f38a1b327942fa303c150ed20f2e1",
+    "newSha": "e26d7fd31789e1a78fb898682721b4e0d609a74c",
+    "commits": [
+      {
+        "sha": "d3b31fe8014632ad66836e7289306cd604b5a6d7",
+        "message": "Initial plan"
+      },
+      {
+        "sha": "8e33354944787750275065c4dd9436299f96e3f6",
+        "message": "chore: start implementation plan for date-fns removal"
+      },
+      {
+        "sha": "5874ef13d191258acfbd8c1b3e4872821ff8110c",
+        "message": "feat: replace date-fns with Intl.DateTimeFormat and native Date utilities"
+      },
+      {
+        "sha": "8ae9c90ab72f055dac712ca03216293bbe8bddc9",
+        "message": "docs: improve JSDoc on FormatIntl with usage examples and migration note"
+      },
+      {
+        "sha": "46748c98c37f3967a3d3d18f005bd0283b770e81",
+        "message": "Apply suggestions from code review\n\nCo-authored-by: Copilot Autofix powered by AI <175728472+Copilot@users.noreply.github.com>"
+      },
+      {
+        "sha": "fc68a9ba7e0f0d0f520099fe41d90ce8dcef4fa2",
+        "message": "fix: replace <a> with <button type=\"button\"> in Modal for keyboard accessibility"
+      },
+      {
+        "sha": "e26d7fd31789e1a78fb898682721b4e0d609a74c",
+        "message": "Potential fix for pull request finding\n\nCo-authored-by: Copilot Autofix powered by AI <175728472+Copilot@users.noreply.github.com>"
+      }
+    ],
+    "files": [
+      {
+        "path": "package-lock.json",
+        "status": "modified"
+      },
+      {
+        "path": "package.json",
+        "status": "modified"
+      },
+      {
+        "path": "src/_lib/Tracking.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/_lib/__tests__/availability.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/_lib/__tests__/date_helper.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/_lib/__tests__/graphql.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/_lib/__tests__/http_client.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/_lib/__tests__/sentry.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/_lib/apollo_client.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/_lib/availability.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/_lib/date_helper.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/_lib/graphql.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/_lib/http_client.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/_lib/sentry.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/CalendarParts/CalendarContext.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/CalendarParts/CalendarHeader.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/CalendarParts/DayClasses.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/CalendarParts/Months.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/CalendarParts/RenderCells.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/CalendarParts/SingleMonth.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/CalendarParts/WeekDays.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/CalendarParts/__tests__/CalendarContext.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/CalendarParts/__tests__/CalendarHeader.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/CalendarParts/__tests__/DayClasses.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/CalendarParts/__tests__/Legend.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/CalendarParts/__tests__/MonthHeader.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/CalendarParts/__tests__/Months.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/CalendarParts/__tests__/WeekDays.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/FormCreator.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/FormItems/Date.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/FormItems/NumberSelect.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/FormItems/Select.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/FormItems/__tests__/Date.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/FormItems/index.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/PriceField/index.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/Summary/Object.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/Summary/OnSite.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/Summary/__tests__/CostRow.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/Summary/__tests__/CostSummary.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/Summary/__tests__/CostsSections.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/Summary/__tests__/Object.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/__tests__/booking-flow.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/formParts/AssistanceMessage.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/formParts/BookingHelpers.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/formParts/CancelInsuranceText.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/formParts/DefaultBookingFields.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/formParts/OptionalBookingFields.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/formParts/OptionalCosts.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/formParts/SuccessMessage.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/formParts/__tests__/BookingHelpers.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/formParts/__tests__/Guests.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/formParts/__tests__/OptionalBookingFields.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/formParts/__tests__/Validations.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/formParts/__tests__/discount.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/formParts/__tests__/radioButtons.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/formParts/discount.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/formParts/insurances.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/CalendarPage/formParts/radioButtons.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/Error/__tests__/IntegrationError.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/Modal/index.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/ReviewsPage/ReviewsPage.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/ReviewsPage/__tests__/ReviewsPageCore.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/SearchPage/Field.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/SearchPage/Results.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/SearchPage/SearchPage.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/SearchPage/SingleResult.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/SearchPage/__tests__/Field.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/SearchPage/__tests__/Filters.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/SearchPage/__tests__/SingleResult.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/SearchPage/filters/List.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/SearchPage/filters/NumberFilter.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/SearchPage/filters/__tests__/Categories.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/SearchPage/filters/__tests__/DateFilter.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/SearchPage/filters/__tests__/List.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/SearchPage/filters/__tests__/Radio.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/SearchPage/filters/__tests__/Select.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/SearchPage/filters/filter_types.d.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/__tests__/ErrorBoundary.test.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/__tests__/SafeBooking.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/__tests__/loadPortalSite.test.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/components/icons/info.svg.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/custom.d.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/index.tsx",
+        "status": "modified"
+      },
+      {
+        "path": "src/intl.ts",
+        "status": "modified"
+      }
+    ]
+  },
+  "recordedAt": "2026-12-19T22:15:19.196Z",
+  "model": "claude-sonnet-5-5",
+  "engine": "unsaid-2026-12-19",
+  "steps": {
+    "139ffe008495d144a4d9ad124e850253c97d66b3a5626e26822cfa80e34b770f": {
+      "plans": [
+        [],
+        [],
+        [
+          {
+            "param": "date_string",
+            "specs": [
+              {
+                "id": "date_string:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "template",
+                  "parts": [
+                    {
+                      "slot": {
+                        "kind": "integer",
+                        "min": 0,
+                        "max": 10000
+                      },
+                      "pad": 4
+                    },
+                    {
+                      "text": "-"
+                    },
+                    {
+                      "slot": {
+                        "kind": "integer",
+                        "min": 0,
+                        "max": 14
+                      },
+                      "pad": 2
+                    },
+                    {
+                      "text": "-"
+                    },
+                    {
+                      "slot": {
+                        "kind": "integer",
+                        "min": 0,
+                        "max": 33
+                      },
+                      "pad": 2
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        [],
+        [],
+        [
+          {
+            "param": "string",
+            "specs": [
+              {
+                "id": "string:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "date",
+                  "min": "1990-01-01",
+                  "max": "2030-01-01"
+                }
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "5452e5d4d6e3b1d175ea2e9b0ea94638f89b35fdd67f089da3c628c1c66bcc45": {
+      "plans": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [
+          {
+            "param": "arg0",
+            "specs": [
+              {
+                "id": "arg0:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "record",
+                  "fields": [
+                    {
+                      "key": "availabilities",
+                      "spec": {
+                        "kind": "array",
+                        "item": {
+                          "kind": "record",
+                          "fields": [
+                            {
+                              "key": "date",
+                              "spec": {
+                                "kind": "template",
+                                "parts": [
+                                  {
+                                    "slot": {
+                                      "kind": "integer",
+                                      "min": 2023,
+                                      "max": 2026
+                                    },
+                                    "pad": 4
+                                  },
+                                  {
+                                    "text": "-"
+                                  },
+                                  {
+                                    "slot": {
+                                      "kind": "integer",
+                                      "min": 1,
+                                      "max": 12
+                                    },
+                                    "pad": 2
+                                  },
+                                  {
+                                    "text": "-"
+                                  },
+                                  {
+                                    "slot": {
+                                      "kind": "integer",
+                                      "min": 1,
+                                      "max": 31
+                                    },
+                                    "pad": 2
+                                  }
+                                ]
+                              },
+                              "optional": false
+                            },
+                            {
+                              "key": "arrival",
+                              "spec": {
+                                "kind": "boolean"
+                              },
+                              "optional": false
+                            },
+                            {
+                              "key": "departure",
+                              "spec": {
+                                "kind": "boolean"
+                              },
+                              "optional": false
+                            },
+                            {
+                              "key": "max_nights",
+                              "spec": {
+                                "kind": "integer",
+                                "min": 0,
+                                "max": 5
+                              },
+                              "optional": false
+                            },
+                            {
+                              "key": "min_nights",
+                              "spec": {
+                                "kind": "integer",
+                                "min": 0,
+                                "max": 3
+                              },
+                              "optional": false
+                            },
+                            {
+                              "key": "special_offer",
+                              "spec": {
+                                "kind": "integer",
+                                "min": 0,
+                                "max": 2
+                              },
+                              "optional": false
+                            }
+                          ]
+                        },
+                        "minLength": 0,
+                        "maxLength": 40
+                      },
+                      "optional": false
+                    },
+                    {
+                      "key": "month",
+                      "spec": {
+                        "kind": "date",
+                        "min": "2023-01-01",
+                        "max": "2026-12-31"
+                      },
+                      "optional": false
+                    },
+                    {
+                      "key": "discounts",
+                      "spec": {
+                        "kind": "array",
+                        "item": {
+                          "kind": "constant",
+                          "value": {}
+                        },
+                        "minLength": 0,
+                        "maxLength": 0
+                      },
+                      "optional": false
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "239eb3f407b7d2cb94edd1cc2a85af28e61f100aa1d95e67e75482c9e7cfcb5c": {
+      "labels": [
+        {
+          "groupId": "98411884",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        }
+      ]
+    },
+    "91111ff4e9d2f33fa2274dfc5f766b56441950afa4dc3ce711cdb738546927de": {
+      "text": "root = FunctionScreen(\"src/_lib/date_helper.ts#Parse_EN_US\", [card1, note1, console])\ng1 = Query(\"group\", {id: \"98411884\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"98411884\"})\nf1 = Mutation(\"flag\", {group: \"98411884\"})\ncard1 = GroupCard(g1, \"Text that is not a valid date now returns a date instead of an invalid one\", Calendar(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\nnote1 = Note(\"Inputs not in the year, month, day form are described differently now.\")\n$date_string = null\nprobe = Query(\"probe\", {fn: \"src/_lib/date_helper.ts#Parse_EN_US\", args: [$date_string]}, {})\nconsole = Console(\"src/_lib/date_helper.ts#Parse_EN_US\", [TextInput(\"date_string\", $date_string)], probe)"
+    }
+  }
+}

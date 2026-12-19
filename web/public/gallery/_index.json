@@ -46,5 +46,37 @@
       "described": 0,
       "unsaid": 17
     }
+  },
+  {
+    "slug": "lms-currency-rounding",
+    "ref": {
+      "owner": "elevate-for-humanity",
+      "repo": "Elevate-lms",
+      "number": 341
+    },
+    "title": "refactor: consolidate duplicated utility functions into shared modules",
+    "author": "devin-ai-integration[bot]",
+    "fn": "formatCurrency",
+    "verdict": {
+      "changes": 2,
+      "described": 0,
+      "unsaid": 2
+    }
+  },
+  {
+    "slug": "portal-date-parse",
+    "ref": {
+      "owner": "BUKAZU",
+      "repo": "React-portal",
+      "number": 420
+    },
+    "title": "Replace date-fns with Intl.DateTimeFormat and native Date utilities",
+    "author": "Copilot",
+    "fn": "Parse_EN_US",
+    "verdict": {
+      "changes": 1,
+      "described": 0,
+      "unsaid": 1
+    }
   }
 ]
