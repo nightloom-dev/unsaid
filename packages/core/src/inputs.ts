@@ -1,5 +1,5 @@
-import { canonical } from '@unsaid/codec';
-import type { BytesType, Encoded } from '@unsaid/codec';
+import { canonical } from '../../codec/src/index.ts';
+import type { BytesType, Encoded } from '../../codec/src/index.ts';
 import { z } from 'zod';
 import type { FunctionPair } from './functions.ts';
 

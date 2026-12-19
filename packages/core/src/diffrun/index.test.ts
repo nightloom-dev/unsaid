@@ -1,49 +1,10 @@
-import { decode, encode, show } from '@unsaid/codec';
-import type { Encoded } from '@unsaid/codec';
+import { decode, encode } from '../../../codec/src/index.ts';
+import type { Encoded } from '../../../codec/src/index.ts';
 import { describe, expect, it } from 'vitest';
 import type { CannotRun, FunctionPair } from '../functions.ts';
-import type { Executor, Outcome, RunEnv } from '../run.ts';
+import { Cut, ENV, HEROES, NEVER_ENDS, localExecutor } from '../fixtures/index.ts';
+import type { Executor } from '../run.ts';
 import { diffRun, probe } from './index.ts';
-
-/** Any local function of the test; arguments arrive decoded. */
-type Local = (...args: never[]) => unknown;
-
-const ENV: RunEnv = { timeZone: 'Europe/Kyiv', locale: 'en-US', frozenNow: 1_797_000_000_000 };
-/** Thrown by a local function to play a call that never ends. */
-const NEVER_ENDS = Symbol('never ends');
-
-/** Thrown by a local function to play a call the sandbox cut off. */
-class Cut {
-  reason: CannotRun;
-  constructor(reason: CannotRun) {
-    this.reason = reason;
-  }
-}
-
-function callLocal(fn: Local, args: Encoded[]): Outcome {
-  try {
-    return { kind: 'return', value: encode((fn as (...a: unknown[]) => unknown)(...args.map(decode))) };
-  } catch (thrown) {
-    if (thrown === NEVER_ENDS) return { kind: 'timeout' };
-    if (thrown instanceof Cut) return { kind: 'blocked', reason: thrown.reason };
-    if (thrown instanceof Error) return { kind: 'throw', name: thrown.name, message: thrown.message };
-    return { kind: 'throw', name: 'Thrown', message: show(encode(thrown)) };
-  }
-}
-
-/** An in-process executor over two local functions. `log` gets one line per call; `tick` runs once per call. */
-function fakeExecutor(old: Local, next: Local, log: string[] = [], tick: () => void = () => {}): Executor {
-  const sides = { old, new: next };
-  return {
-    env: () => Promise.resolve(ENV),
-    call: (side, functionId, batch) => {
-      tick();
-      log.push(`${side} ${functionId} ${batch.map((args) => args.map(show).join(' ')).join('|')}`);
-      return Promise.resolve(batch.map((args) => callLocal(sides[side], args)));
-    },
-    dispose: () => {},
-  };
-}
 
 const clock = (): { now: () => number; advance: (ms: number) => void } => {
   let t = 1000;
@@ -51,30 +12,13 @@ const clock = (): { now: () => number; advance: (ms: number) => void } => {
 };
 const inputsOf = (...rows: unknown[][]): Encoded[][] => rows.map((row) => row.map(encode));
 
-// Two brightness functions of our own: one lets the typed array cut the fraction off, one rounds the step first.
-const brightness = (round: boolean) => (data: Uint8Array, amount: number) => {
-  const step = Math.max(-1, Math.min(1, amount)) * 255;
-  return data.map((level, i) => (i % 4 === 3 ? level : Math.max(0, Math.min(255, level + (round ? Math.round(step) : step)))));
-};
-
-// Two CSV line splitters of our own: a comma splits when the count of quotes before it (old) or after it (new) is even.
-const splitCsv = (countAfter: boolean) => (line: string) => {
-  const chars = [...line];
-  const quotes = (part: string[]): number => part.filter((char) => char === '"').length;
-  const fields = [''];
-  chars.forEach((char, i) => {
-    const counted = countAfter ? chars.slice(i + 1) : chars.slice(0, i);
-    if (char === ',' && quotes(counted) % 2 === 0) fields.push('');
-    else if (char !== '"') fields[fields.length - 1] += char;
-  });
-  return fields;
-};
+const { brightness, csv } = HEROES;
 
 describe('diffRun', () => {
   it('finds the inputs where two brightness functions differ and counts the rest as agreed', async () => {
     const pixel = new Uint8Array([100, 100, 100, 255]);
     const inputs = inputsOf([pixel, 0.25], [pixel, 0.2], [pixel, -1], [pixel, 0.5], [pixel, 0]);
-    const result = await diffRun('brightness', inputs, fakeExecutor(brightness(false), brightness(true)), clock());
+    const result = await diffRun('brightness', inputs, localExecutor(brightness.old, brightness.new), clock());
 
     expect(result.stopped).toBe('done');
     expect([result.inputsRun, result.agreed]).toStrictEqual([5, 3]);
@@ -93,7 +37,7 @@ describe('diffRun', () => {
     const result = await diffRun(
       'split',
       lines.map((line) => [line]),
-      fakeExecutor(splitCsv(false), splitCsv(true)),
+      localExecutor(csv.old, csv.new),
       clock(),
     );
 
@@ -117,7 +61,7 @@ describe('diffRun', () => {
       return list[0];
     };
 
-    const result = await diffRun('first', inputsOf([[1]], [[]], [[7]], [[8]], [[2]]), fakeExecutor(first, firstStrict), clock());
+    const result = await diffRun('first', inputsOf([[1]], [[]], [[7]], [[8]], [[2]]), localExecutor(first, firstStrict), clock());
     expect(result.stopped).toBe('done');
     expect([result.inputsRun, result.agreed]).toStrictEqual([5, 2]);
     expect(result.divergences.map((d) => [d.index, d.old, d.new])).toStrictEqual([
@@ -126,7 +70,7 @@ describe('diffRun', () => {
       [3, { kind: 'return', value: 8 }, { kind: 'throw', name: 'Thrown', message: '"plain text"' }],
     ]);
 
-    const agreeing = await diffRun('first', inputsOf([[]], [[7]], [[3]]), fakeExecutor(both, both), clock());
+    const agreeing = await diffRun('first', inputsOf([[]], [[7]], [[3]]), localExecutor(both, both), clock());
     expect([agreeing.inputsRun, agreeing.agreed, agreeing.divergences.length]).toStrictEqual([3, 3, 0]);
   });
 
@@ -134,7 +78,7 @@ describe('diffRun', () => {
     const log: string[] = [];
     const double = (n: number): number => n * 2;
     let seen = 0;
-    const result = await diffRun('f', inputsOf([1], [2], [3], [4], [5]), fakeExecutor(double, double, log), {
+    const result = await diffRun('f', inputsOf([1], [2], [3], [4], [5]), localExecutor(double, double, log), {
       ...clock(),
       budget: { batchSize: 2 },
       onBatch: (inputsRun) => {
@@ -150,7 +94,7 @@ describe('diffRun', () => {
   it('stops at the input budget', async () => {
     const log: string[] = [];
     const inputs = inputsOf(...Array.from({ length: 10 }, (_, i) => [i]));
-    const result = await diffRun('f', inputs, fakeExecutor(Math.abs, Math.abs, log), {
+    const result = await diffRun('f', inputs, localExecutor(Math.abs, Math.abs, log), {
       ...clock(),
       budget: { maxInputs: 3, batchSize: 2 },
     });
@@ -162,7 +106,7 @@ describe('diffRun', () => {
   it('stops at the time budget, measured only by the injected clock', async () => {
     const time = clock();
     const inputs = inputsOf(...Array.from({ length: 10 }, (_, i) => [i]));
-    const exec = fakeExecutor(Math.abs, Math.abs, [], () => time.advance(100));
+    const exec = localExecutor(Math.abs, Math.abs, [], () => time.advance(100));
     const result = await diffRun('f', inputs, exec, { now: time.now, budget: { maxMs: 500, batchSize: 2 } });
 
     // Batch 1 with its replay costs 400 ms, batch 2 brings the clock to 600 ms, so batch 3 never starts.
@@ -173,7 +117,7 @@ describe('diffRun', () => {
     let calls = 0;
     const counting = (): number => (calls += 1);
     const constant = (): number => 1;
-    const result = await diffRun('f', inputsOf([], [], []), fakeExecutor(constant, counting), clock());
+    const result = await diffRun('f', inputsOf([], [], []), localExecutor(constant, counting), clock());
 
     expect(result.stopped).toBe('cannot-run');
     expect(result.cannotRun?.code).toBe('hidden-state');
@@ -192,7 +136,7 @@ describe('diffRun', () => {
         return n;
       };
     };
-    const result = await diffRun('f', inputsOf([1], [2]), fakeExecutor(slowOnce(), slowOnce()), clock());
+    const result = await diffRun('f', inputsOf([1], [2]), localExecutor(slowOnce(), slowOnce()), clock());
     expect([result.stopped, result.cannotRun, result.agreed]).toStrictEqual(['done', undefined, 2]);
   });
 
@@ -200,7 +144,7 @@ describe('diffRun', () => {
     const failing = (message: string) => (): never => {
       throw new RangeError(message);
     };
-    const result = await diffRun('f', inputsOf([1]), fakeExecutor(failing('empty list'), failing('list is empty')), clock());
+    const result = await diffRun('f', inputsOf([1]), localExecutor(failing('empty list'), failing('list is empty')), clock());
     expect(result.divergences.map((d) => [d.old, d.new])).toStrictEqual([
       [
         { kind: 'throw', name: 'RangeError', message: 'empty list' },
@@ -217,7 +161,7 @@ describe('diffRun', () => {
       if (n === 3) throw new Cut(reason);
       return n;
     };
-    const result = await diffRun('f', inputsOf([1], [2], [3], [4], [5], [6]), fakeExecutor(pure, reaching, log), {
+    const result = await diffRun('f', inputsOf([1], [2], [3], [4], [5], [6]), localExecutor(pure, reaching, log), {
       ...clock(),
       budget: { batchSize: 2 },
     });
@@ -228,15 +172,15 @@ describe('diffRun', () => {
   });
 
   it('rejects when the executor rejects or returns the wrong number of outcomes', async () => {
-    const lost: Executor = { ...fakeExecutor(Math.abs, Math.abs), call: () => Promise.reject(new Error('sandbox lost')) };
+    const lost: Executor = { ...localExecutor(Math.abs, Math.abs), call: () => Promise.reject(new Error('sandbox lost')) };
     await expect(diffRun('f', inputsOf([1]), lost, clock())).rejects.toThrow('sandbox lost');
-    const short: Executor = { ...fakeExecutor(Math.abs, Math.abs), call: () => Promise.resolve([]) };
+    const short: Executor = { ...localExecutor(Math.abs, Math.abs), call: () => Promise.resolve([]) };
     await expect(diffRun('f', inputsOf([1]), short, clock())).rejects.toThrow('0 and 0 outcomes for 1 inputs');
   });
 
   it('runs nothing for an empty list', async () => {
     const log: string[] = [];
-    const result = await diffRun('f', [], fakeExecutor(Math.abs, Math.abs, log), clock());
+    const result = await diffRun('f', [], localExecutor(Math.abs, Math.abs, log), clock());
     expect([result.stopped, result.inputsRun, log.length]).toStrictEqual(['done', 0, 0]);
   });
 });
@@ -258,7 +202,7 @@ describe('probe', () => {
       newText: '',
       literals: { numbers: [255], strings: [] },
     };
-    const exec = fakeExecutor(brightness(false), brightness(true));
+    const exec = localExecutor(brightness.old, brightness.new);
     const pixel = new Uint8Array([100, 100, 100, 255]);
 
     const differs = await probe(pair, [encode(pixel), 0.25], exec);

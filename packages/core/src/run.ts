@@ -1,5 +1,5 @@
-import { same } from '@unsaid/codec';
-import type { Encoded } from '@unsaid/codec';
+import { same } from '../../codec/src/index.ts';
+import type { Encoded } from '../../codec/src/index.ts';
 import type { CannotRun, FunctionPair } from './functions.ts';
 import type { InputPlan } from './inputs.ts';
 import type { Side } from './pr.ts';
@@ -72,6 +72,13 @@ export type ChangeKind =
   | 'value-changed'
   | 'timeout-changed';
 
+/** FNV-1a hash of a text as an unsigned 32-bit number: the source of plan seeds and group ids. */
+export function hash32(text: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return hash >>> 0;
+}
+
 /** One input and what each side did with it. */
 export interface Example {
   /** The arguments, one per parameter, in order. */
@@ -84,11 +91,11 @@ export interface Example {
 
 /** One behaviour change: all the inputs whose outputs differ in the same way at the same place. */
 export interface Group {
-  /** Hash of the signature (`functionId`, `kind`, `path`). The same change has the same id on every run. */
+  /** `hash32` of the signature (`functionId`, `kind`, `path`) as 8 hex digits. The same change has the same id on every run. */
   id: string;
   functionId: string;
   kind: ChangeKind;
-  /** Where in the result the two sides first differ: `$` is the whole result, then `[i]` for an index and `.key` or `["key"]` for a key, for example `$[0].total`. */
+  /** Where in the result the two sides first differ: `$` is the whole result, `[]` is some item of a list (the index is left out, so one change is one group), `.key` or `["key"]` is a key, for example `$[].total`. */
   path: string;
   /** How many of the inputs run fall into this group. */
   count: number;

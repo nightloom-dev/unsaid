@@ -1,4 +1,4 @@
-import type { BytesType } from '@unsaid/codec';
+import type { BytesType } from '../../codec/src/index.ts';
 import type { FileReader, PrSnapshot } from './pr.ts';
 
 /** One field of an object shape. */

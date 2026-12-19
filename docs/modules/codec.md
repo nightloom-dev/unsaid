@@ -15,6 +15,7 @@
 | `decode(e): unknown` | Back to a JavaScript value. Never throws |
 | `same(a, b): boolean` | The equality of the differential run |
 | `show(e): string` | One line of display text, console style |
+| `toSource(e): string` | A JavaScript expression that evaluates to `decode(e)`: for "copy as test" and the flag text |
 | `canonical(e): string` | The canonical text `same` compares; also a stable key for a value |
 | `isTagged(e): e is Tagged` | Shape-checked narrowing; use it before reading `e.$` |
 | `MAX_DEPTH`, `MAX_NODES`, `SHOW_ITEMS` | The three limits (100 levels, 100,000 nodes, 50 items shown) |
@@ -34,3 +35,5 @@ Fields of the tagged forms: `bigint { value }` (decimal text) · `date { iso }` 
 - **`isTagged` checks the whole shape.** A malformed tagged object (unknown tag, missing field) counts as a plain object, so `decode`, `show` and `canonical` are total on any JSON.
 - **`encode` output is already canonical**: `JSON.stringify(encode(a)) === JSON.stringify(encode(b))` exactly when `same`. `canonical` exists for values written by hand or by the model.
 - **`show` is display text, not JavaScript source**: `Date(2024-03-01T00:00:00.000Z)`, `Invalid Date`, `Uint8Array [163, 255]`, `Map { "k" => 1 }`, `<function>`. Strings keep quotes and escapes. A collection is cut after `SHOW_ITEMS` items with "… N more".
+- **`toSource` is JavaScript source, whole and uncut**: `new Date("2024-03-01T00:00:00.000Z")`, `new Date(NaN)`, `new Uint8Array([163, 255])`, `new Uint8Array([7]).buffer`, `new Map([["k", 1]])`, `new RegExp("a/b", "g")`, `new RangeError("…")` (other error names through `Object.assign(new Error(…), { name })`), `-0`, `10n`, `undefined`. An `instance` is written as a plain object and `unsupported` as `undefined`, as `decode` rebuilds them. The key `__proto__` is written `["__proto__"]` so it stays an own key. An object literal needs parentheses in statement position. Tests check it by parsing the text with the TypeScript parser, never by running it.
+- **Files**: `encoded.ts` (types, shape check, `canonical`, `same`), `convert.ts` (`encode`, `decode`), `text.ts` (`show`, `toSource`); `index.ts` is the only entry.
