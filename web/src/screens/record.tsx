@@ -17,6 +17,16 @@ export function recordingOf(state: AnalysisState, steps: Record<string, unknown>
   return recordingSchema.parse({ snapshot: state.snapshot, steps, verdict, fn: lead.pair.name });
 }
 
+/**
+ * Functions whose screen is the default one where the model should have written it: they ran and have groups, but the
+ * screen step fell back (no answer, a refused or failed program). A replay of the gallery file would show those the same.
+ */
+export function withoutModelScreen(state: AnalysisState): string[] {
+  return state.functions
+    .filter((f) => f.report?.status === "ran" && f.report.groups.length > 0 && f.screen?.source !== "model")
+    .map((f) => f.pair.name);
+}
+
 /** The download's name, `<owner>-<repo>-<n>.json`, in the characters a gallery slug allows. */
 export const recordingName = ({ owner, repo, number }: { owner: string; repo: string; number: number }) =>
   `${`${owner}-${repo}-${number}`.toLowerCase().replace(/[^a-z0-9-]+/g, "-")}.json`;
@@ -30,10 +40,17 @@ export default function Recorder({ state, analysis }: { state: AnalysisState; an
     Object.assign(document.createElement("a"), { href: url, download: name }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  const missing = withoutModelScreen(state);
   return (
-    <aside className="recorder" aria-label="Gallery recording">
+    <aside className={missing.length > 0 ? "recorder recorder-marked" : "recorder"} aria-label="Gallery recording">
+      {missing.length > 0 && (
+        <p className="recorder-note">
+          Default screen, not the model's: <code>{missing.join(", ")}</code>. The gallery
+          would show the standard layout for {missing.length === 1 ? "it" : "them"}; record again, or keep this one.
+        </p>
+      )}
       <button type="button" className="btn" onClick={download}>
-        <Download size={16} aria-hidden="true" /> Download recording
+        <Download size={16} aria-hidden="true" /> {missing.length > 0 ? "Download recording anyway" : "Download recording"}
       </button>
       <span className="faint mono">{name}</span>
     </aside>

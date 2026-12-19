@@ -248,3 +248,13 @@
   margin-block: var(--s4);
   font-size: var(--fs-sm);
 }
+
+.recorder-marked {
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--accent);
+  border-radius: var(--r2);
+}
+
+.recorder-note {
+  flex: 1 1 100%;
+}
