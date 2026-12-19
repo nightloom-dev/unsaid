@@ -30,5 +30,21 @@
       "described": 0,
       "unsaid": 14
     }
+  },
+  {
+    "slug": "aggo-modash-operators",
+    "ref": {
+      "owner": "TomNeyland",
+      "repo": "aggo",
+      "number": 22
+    },
+    "title": "Replace lodash with modern JavaScript - eliminate external dependencies",
+    "author": "Copilot",
+    "fn": "$accumulate",
+    "verdict": {
+      "changes": 17,
+      "described": 0,
+      "unsaid": 17
+    }
   }
 ]

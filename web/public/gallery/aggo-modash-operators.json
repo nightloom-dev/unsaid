@@ -1,0 +1,831 @@
+{
+  "slug": "aggo-modash-operators",
+  "snapshot": {
+    "ref": {
+      "owner": "TomNeyland",
+      "repo": "aggo",
+      "number": 22
+    },
+    "url": "https://github.com/TomNeyland/aggo/pull/22",
+    "title": "Replace lodash with modern JavaScript - eliminate external dependencies",
+    "body": "- [x] Initial plan and performance analysis\n- [x] Replace lodash with modern JavaScript implementations  \n- [x] Add comprehensive performance testing\n- [x] **Optimize hot paths for simple property access**\n  - ✅ Optimize `matchDocument` function in $match operations\n  - ✅ Optimize `$fieldPath` function for field resolution in expressions\n  - ✅ Optimize `$sort` function for sorting operations  \n  - ✅ Optimize `$unwind` and `$lookup` functions\n  - ✅ Performance improvement: Simple filter 2.5x faster (990μs vs 2.49ms)\n- [x] Run comprehensive tests - all 82 tests passing\n- [x] Run linters and formatters - code quality maintained\n- [ ] Final performance verification and documentation update\n\n## Performance Impact After Hot Path Optimization\n\n✅ **Simple Filter Performance Fixed**: \n- **Before optimization**: 2.49ms (6.5x slower than baseline)\n- **After optimization**: 990μs (only 2.6x slower than baseline)  \n- **Improvement**: 2.5x performance gain, resolving the 7x regression\n\nThe hot path optimizations strategically use direct property access (`obj[field]`) for simple properties without dots, while maintaining the complex `get()` function for nested property paths. This preserves full MongoDB compatibility while dramatically improving performance for the most common use cases.\n\n**Current Performance vs Baseline (10K documents):**\n- Simple Filter: 990μs vs 380μs baseline (2.6x - acceptable)\n- Group & Aggregate: 6.48ms vs 5.99ms baseline (8% slower - minimal impact)  \n- Complex Pipeline: 11.93ms vs 9.77ms baseline (22% slower - reasonable)\n\nThe zero-dependency goal is achieved with acceptable performance trade-offs.\n\n<!-- START COPILOT CODING AGENT TIPS -->\n---\n\n💬 Share your feedback on Copilot coding agent for the chance to win a $200 gift card! Click [here](https://survey3.medallia.com/?EAHeSx-AP01bZqG0Ld9QLQ) to start the survey.",
+    "author": "Copilot",
+    "merged": true,
+    "oldSha": "9e29790435b01fede19084048c75b7add3fff42a",
+    "newSha": "6e4f4d649c5087d150899cf2f641eb5f4b510d81",
+    "commits": [
+      {
+        "sha": "024591c9c41ae40c9af87354827469219a649a69",
+        "message": "Initial plan"
+      },
+      {
+        "sha": "75edc4da9b0ea44ab3296594b9a74f36c19d4a49",
+        "message": "Replace lodash in count.ts, accumulators.ts, and operators.ts with modern JavaScript\n\nCo-authored-by: TomNeyland <4574112+TomNeyland@users.noreply.github.com>"
+      },
+      {
+        "sha": "8e048a16a0f6bb293717d3e72216fd4e7ecd1aab",
+        "message": "Complete lodash removal - replace with modern JavaScript and native implementations\n\nCo-authored-by: TomNeyland <4574112+TomNeyland@users.noreply.github.com>"
+      },
+      {
+        "sha": "44c8f91abc2320ac2096a35cafc8e54ada06a7ae",
+        "message": "Performance analysis: Compare current results with baseline after lodash removal\n\nCo-authored-by: TomNeyland <4574112+TomNeyland@users.noreply.github.com>"
+      },
+      {
+        "sha": "6e4f4d649c5087d150899cf2f641eb5f4b510d81",
+        "message": "Optimize hot paths for simple property access - fix simple filter performance regression\n\nCo-authored-by: TomNeyland <4574112+TomNeyland@users.noreply.github.com>"
+      }
+    ],
+    "files": [
+      {
+        "path": "package-lock.json",
+        "status": "modified"
+      },
+      {
+        "path": "package.json",
+        "status": "modified"
+      },
+      {
+        "path": "src/modash/accumulators.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/modash/aggregation.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/modash/count.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/modash/expressions.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/modash/operators.ts",
+        "status": "modified"
+      },
+      {
+        "path": "src/modash/util.ts",
+        "status": "modified"
+      },
+      {
+        "path": "tests/aggregation.spec.js",
+        "status": "modified"
+      },
+      {
+        "path": "tests/modash.spec.js",
+        "status": "modified"
+      },
+      {
+        "path": "tests/operators.spec.js",
+        "status": "modified"
+      }
+    ]
+  },
+  "recordedAt": "2026-12-19T19:11:49.320Z",
+  "model": "claude-sonnet-5-5",
+  "engine": "unsaid-2026-12-19",
+  "steps": {
+    "d2cf8847b5f4d43d4a3214dd73bc8b7903251cb63c646b50bc531caff4ecd8cd": {
+      "plans": [
+        [
+          {
+            "param": "count",
+            "specs": [
+              {
+                "id": "count:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "oneOf",
+                  "options": [
+                    {
+                      "kind": "integer",
+                      "min": -5,
+                      "max": 6
+                    },
+                    {
+                      "kind": "float",
+                      "min": -3,
+                      "max": 5,
+                      "decimals": 1
+                    },
+                    {
+                      "kind": "constant",
+                      "value": {
+                        "$": "nan"
+                      }
+                    },
+                    {
+                      "kind": "constant",
+                      "value": {
+                        "$": "undefined"
+                      }
+                    },
+                    {
+                      "kind": "constant",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "param": "collection",
+            "specs": [
+              {
+                "id": "collection:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "array",
+                  "item": {
+                    "kind": "record",
+                    "fields": [
+                      {
+                        "key": "a",
+                        "spec": {
+                          "kind": "nullable",
+                          "spec": {
+                            "kind": "integer",
+                            "min": -2,
+                            "max": 2
+                          },
+                          "empty": "undefined"
+                        },
+                        "optional": true
+                      },
+                      {
+                        "key": "a.b",
+                        "spec": {
+                          "kind": "integer",
+                          "min": 0,
+                          "max": 3
+                        },
+                        "optional": true
+                      },
+                      {
+                        "key": "c",
+                        "spec": {
+                          "kind": "nullable",
+                          "spec": {
+                            "kind": "string",
+                            "minLength": 0,
+                            "maxLength": 2,
+                            "alphabet": "ab"
+                          },
+                          "empty": "null"
+                        },
+                        "optional": true
+                      }
+                    ]
+                  },
+                  "minLength": 0,
+                  "maxLength": 6
+                }
+              }
+            ]
+          },
+          {
+            "param": "sortSpec",
+            "specs": [
+              {
+                "id": "sortSpec:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "oneOf",
+                  "options": [
+                    {
+                      "kind": "record",
+                      "fields": [
+                        {
+                          "key": "a",
+                          "spec": {
+                            "kind": "oneOf",
+                            "options": [
+                              {
+                                "kind": "constant",
+                                "value": 1
+                              },
+                              {
+                                "kind": "constant",
+                                "value": -1
+                              }
+                            ]
+                          },
+                          "optional": false
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "record",
+                      "fields": [
+                        {
+                          "key": "a.b",
+                          "spec": {
+                            "kind": "constant",
+                            "value": -1
+                          },
+                          "optional": false
+                        },
+                        {
+                          "key": "c",
+                          "spec": {
+                            "kind": "constant",
+                            "value": 1
+                          },
+                          "optional": true
+                        }
+                      ]
+                    },
+                    {
+                      "kind": "record",
+                      "fields": []
+                    },
+                    {
+                      "kind": "record",
+                      "fields": [
+                        {
+                          "key": "0",
+                          "spec": {
+                            "kind": "constant",
+                            "value": 1
+                          },
+                          "optional": false
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "param": "collection",
+            "specs": [
+              {
+                "id": "collection:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "array",
+                  "item": {
+                    "kind": "record",
+                    "fields": [
+                      {
+                        "key": "tags",
+                        "spec": {
+                          "kind": "oneOf",
+                          "options": [
+                            {
+                              "kind": "array",
+                              "item": {
+                                "kind": "integer",
+                                "min": 0,
+                                "max": 3
+                              },
+                              "minLength": 0,
+                              "maxLength": 3
+                            },
+                            {
+                              "kind": "constant",
+                              "value": null
+                            },
+                            {
+                              "kind": "integer",
+                              "min": 0,
+                              "max": 3
+                            }
+                          ]
+                        },
+                        "optional": true
+                      },
+                      {
+                        "key": "a",
+                        "spec": {
+                          "kind": "record",
+                          "fields": [
+                            {
+                              "key": "b",
+                              "spec": {
+                                "kind": "array",
+                                "item": {
+                                  "kind": "integer",
+                                  "min": 0,
+                                  "max": 2
+                                },
+                                "minLength": 0,
+                                "maxLength": 2
+                              },
+                              "optional": true
+                            }
+                          ]
+                        },
+                        "optional": true
+                      },
+                      {
+                        "key": "a.b",
+                        "spec": {
+                          "kind": "array",
+                          "item": {
+                            "kind": "integer",
+                            "min": 0,
+                            "max": 2
+                          },
+                          "minLength": 0,
+                          "maxLength": 2
+                        },
+                        "optional": true
+                      }
+                    ]
+                  },
+                  "minLength": 0,
+                  "maxLength": 4
+                }
+              }
+            ]
+          },
+          {
+            "param": "fieldPath",
+            "specs": [
+              {
+                "id": "fieldPath:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "tokens",
+                  "tokens": [
+                    "$",
+                    "a",
+                    ".",
+                    "b",
+                    "tags",
+                    "0",
+                    "$$"
+                  ],
+                  "minCount": 0,
+                  "maxCount": 4
+                }
+              }
+            ]
+          }
+        ],
+        [],
+        [],
+        []
+      ]
+    },
+    "963b1669cf23a863b868c5473278e5609a24962bb9663ba78dde73c4d79e8b8f": {
+      "plans": [
+        [],
+        [],
+        [
+          {
+            "param": "collection",
+            "specs": [
+              {
+                "id": "collection:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "array",
+                  "item": {
+                    "kind": "record",
+                    "fields": [
+                      {
+                        "key": "k",
+                        "spec": {
+                          "kind": "oneOf",
+                          "options": [
+                            {
+                              "kind": "integer",
+                              "min": 0,
+                              "max": 2
+                            },
+                            {
+                              "kind": "constant",
+                              "value": null
+                            },
+                            {
+                              "kind": "constant",
+                              "value": "null"
+                            }
+                          ]
+                        },
+                        "optional": true
+                      }
+                    ]
+                  },
+                  "minLength": 0,
+                  "maxLength": 6
+                }
+              }
+            ]
+          },
+          {
+            "param": "specifications",
+            "specs": [
+              {
+                "id": "specifications:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "oneOf",
+                  "options": [
+                    {
+                      "kind": "constant",
+                      "value": {
+                        "_id": null
+                      }
+                    },
+                    {
+                      "kind": "constant",
+                      "value": {
+                        "_id": "$k",
+                        "n": {
+                          "$sum": 1
+                        }
+                      }
+                    },
+                    {
+                      "kind": "constant",
+                      "value": {
+                        "_id": 0,
+                        "n": {
+                          "$sum": 1
+                        }
+                      }
+                    },
+                    {
+                      "kind": "constant",
+                      "value": {
+                        "_id": "$k"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        [
+          {
+            "param": "collection",
+            "specs": [
+              {
+                "id": "collection:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "array",
+                  "item": {
+                    "kind": "record",
+                    "fields": [
+                      {
+                        "key": "a",
+                        "spec": {
+                          "kind": "record",
+                          "fields": [
+                            {
+                              "key": "b",
+                              "spec": {
+                                "kind": "integer",
+                                "min": 0,
+                                "max": 2
+                              },
+                              "optional": true
+                            }
+                          ]
+                        },
+                        "optional": true
+                      },
+                      {
+                        "key": "a.b",
+                        "spec": {
+                          "kind": "integer",
+                          "min": 0,
+                          "max": 2
+                        },
+                        "optional": true
+                      },
+                      {
+                        "key": "k",
+                        "spec": {
+                          "kind": "integer",
+                          "min": 0,
+                          "max": 2
+                        },
+                        "optional": true
+                      }
+                    ]
+                  },
+                  "minLength": 0,
+                  "maxLength": 4
+                }
+              }
+            ]
+          },
+          {
+            "param": "arg1",
+            "specs": [
+              {
+                "id": "arg1:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "record",
+                  "fields": [
+                    {
+                      "key": "from",
+                      "spec": {
+                        "kind": "array",
+                        "item": {
+                          "kind": "record",
+                          "fields": [
+                            {
+                              "key": "a",
+                              "spec": {
+                                "kind": "record",
+                                "fields": [
+                                  {
+                                    "key": "b",
+                                    "spec": {
+                                      "kind": "integer",
+                                      "min": 0,
+                                      "max": 2
+                                    },
+                                    "optional": true
+                                  }
+                                ]
+                              },
+                              "optional": true
+                            },
+                            {
+                              "key": "a.b",
+                              "spec": {
+                                "kind": "integer",
+                                "min": 0,
+                                "max": 2
+                              },
+                              "optional": true
+                            },
+                            {
+                              "key": "k",
+                              "spec": {
+                                "kind": "integer",
+                                "min": 0,
+                                "max": 2
+                              },
+                              "optional": true
+                            }
+                          ]
+                        },
+                        "minLength": 0,
+                        "maxLength": 4
+                      },
+                      "optional": false
+                    },
+                    {
+                      "key": "localField",
+                      "spec": {
+                        "kind": "oneOf",
+                        "options": [
+                          {
+                            "kind": "constant",
+                            "value": "a.b"
+                          },
+                          {
+                            "kind": "constant",
+                            "value": "k"
+                          },
+                          {
+                            "kind": "constant",
+                            "value": "a"
+                          }
+                        ]
+                      },
+                      "optional": false
+                    },
+                    {
+                      "key": "foreignField",
+                      "spec": {
+                        "kind": "oneOf",
+                        "options": [
+                          {
+                            "kind": "constant",
+                            "value": "a.b"
+                          },
+                          {
+                            "kind": "constant",
+                            "value": "k"
+                          },
+                          {
+                            "kind": "constant",
+                            "value": "a"
+                          }
+                        ]
+                      },
+                      "optional": false
+                    },
+                    {
+                      "key": "as",
+                      "spec": {
+                        "kind": "constant",
+                        "value": "out"
+                      },
+                      "optional": false
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        [],
+        [
+          {
+            "param": "specifications",
+            "specs": [
+              {
+                "id": "specifications:model0",
+                "source": "model",
+                "spec": {
+                  "kind": "oneOf",
+                  "options": [
+                    {
+                      "kind": "constant",
+                      "value": {}
+                    },
+                    {
+                      "kind": "constant",
+                      "value": {
+                        "k": 1
+                      }
+                    },
+                    {
+                      "kind": "constant",
+                      "value": {
+                        "_id": 0,
+                        "k": 1
+                      }
+                    },
+                    {
+                      "kind": "constant",
+                      "value": {
+                        "z": "$k"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      ]
+    },
+    "9fa336c4c83009ff1017437824459ffe3b5d67d530a8d6c7c8184d9d0e39414e": {
+      "labels": [
+        {
+          "groupId": "87054251",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "7a172285",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "fc6d84ae",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "19a54585",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "a7fd3ce7",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "3849eb1f",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "40d4b6f6",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "f63f6f80",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "d1044608",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "cc07c38f",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "996db135",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "3d418968",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "d6d07302",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "52172e8c",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "6c5a1a69",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "38900b67",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        },
+        {
+          "groupId": "439567ee",
+          "label": "unsaid",
+          "stance": "none",
+          "quote": null,
+          "source": null
+        }
+      ]
+    },
+    "e761236f82ce580213104bb22e88e74b1834be83a4ae517f634241e4763e51ce": {
+      "text": "root = FunctionScreen(\"src/modash/aggregation.ts#$match\", [card1, note1, console])\ng1 = Query(\"group\", {id: \"f63f6f80\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"f63f6f80\"})\nf1 = Mutation(\"flag\", {group: \"f63f6f80\"})\ncard1 = GroupCard(g1, \"Lists holding an empty item now throw an error instead of returning nothing\", ValueDiff(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\nnote1 = Note(\"The described code is not changed, only the result for some inputs.\")\n$collection = null\n$query = null\nprobe = Query(\"probe\", {fn: \"src/modash/aggregation.ts#$match\", args: [$collection, $query]}, {})\nconsole = Console(\"src/modash/aggregation.ts#$match\", [ListInput(\"collection\", $collection), JsonInput(\"query\", $query)], probe)"
+    },
+    "de547d3e4b627dddd87769cf92ba2cea75ca2627f0a4d1714883df7b28aed7d5": {
+      "text": "root = FunctionScreen(\"src/modash/aggregation.ts#$addFields\", [card1, note1, console])\ng1 = Query(\"group\", {id: \"7a172285\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"7a172285\"})\nf1 = Mutation(\"flag\", {group: \"7a172285\"})\ncard1 = GroupCard(g1, \"A collection holding an empty entry now throws instead of returning a document\", ValueDiff(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\nnote1 = Note(\"The described change shows up only for inputs where a document is missing.\")\n$collection = null\n$fieldSpecs = null\nprobe = Query(\"probe\", {fn: \"src/modash/aggregation.ts#$addFields\", args: [$collection, $fieldSpecs]}, {})\nconsole = Console(\"src/modash/aggregation.ts#$addFields\", [ListInput(\"collection\", $collection), JsonInput(\"fieldSpecs\", $fieldSpecs)], probe)"
+    },
+    "da27c167a31693499e2d8797caddc28ff1d702fb358fd30e9886c4ff68335a3d": {
+      "text": "root = FunctionScreen(\"src/modash/accumulators.ts#$accumulate\", [card1, note1, console])\ng1 = Query(\"group\", {id: \"87054251\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"87054251\"})\nf1 = Mutation(\"flag\", {group: \"87054251\"})\ncard1 = GroupCard(g1, \"A missing operator expression now fails with another error type and message\", ValueDiff(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\nnote1 = Note(\"The error thrown for an empty expression changed, described in the card above.\")\n$collection = null\n$operatorExpression = null\nprobe = Query(\"probe\", {fn: \"src/modash/accumulators.ts#$accumulate\", args: [$collection, $operatorExpression]}, {})\nconsole = Console(\"src/modash/accumulators.ts#$accumulate\", [ListInput(\"collection\", $collection), JsonInput(\"operatorExpression\", $operatorExpression)], probe)"
+    },
+    "81b31b951b24439289933e9517a51123b7a410dc680e5486e5203be260345dc0": {
+      "text": "root = FunctionScreen(\"src/modash/aggregation.ts#$skip\", [card1, note1, console])\ng1 = Query(\"group\", {id: \"cc07c38f\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"cc07c38f\"})\nf1 = Mutation(\"flag\", {group: \"cc07c38f\"})\ncard1 = GroupCard(g1, \"Negative counts now drop from the end instead of keeping every item\", TwoLists(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\nnote1 = Note(\"Only inputs with a negative skip count are described as changed here.\")\n$collection = null\n$count = null\nprobe = Query(\"probe\", {fn: \"src/modash/aggregation.ts#$skip\", args: [$collection, $count]}, {})\nconsole = Console(\"src/modash/aggregation.ts#$skip\", [ListInput(\"collection\", $collection), NumberInput(\"count\", $count)], probe)"
+    },
+    "abd2c99db4e7f2d3157fd6a5ecf34a311ae4395280ba061d8b1a25e5ba62253a": {
+      "text": "root = FunctionScreen(\"src/modash/aggregation.ts#$sort\", [card1, card2, note1, console])\ng1 = Query(\"group\", {id: \"996db135\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"996db135\"})\nf1 = Mutation(\"flag\", {group: \"996db135\"})\ncard1 = GroupCard(g1, \"Lists holding an empty entry now throw an error instead of returning\", ValueDiff(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\ng2 = Query(\"group\", {id: \"3d418968\"})\ni2 = Mutation(\"mark_intended\", {group: \"3d418968\"})\nf2 = Mutation(\"flag\", {group: \"3d418968\"})\ncard2 = GroupCard(g2, \"Keys with a dot that name a flat property are sorted in another order\", TwoLists(g2), Action([@Run(i2), @Run(g2)]), @Run(f2))\nnote1 = Note(\"Dotted keys are now read as flat properties, which changed these results.\")\n$collection = null\n$sortSpec = null\nprobe = Query(\"probe\", {fn: \"src/modash/aggregation.ts#$sort\", args: [$collection, $sortSpec]}, {})\nconsole = Console(\"src/modash/aggregation.ts#$sort\", [ListInput(\"collection\", $collection), JsonInput(\"sortSpec\", $sortSpec)], probe)"
+    },
+    "5a987718f0dbadef99bf4d46c61bd0595aaa092108b5b06784e64b7f7007d4ec": {
+      "text": "root = FunctionScreen(\"src/modash/aggregation.ts#aggregate\", [card1, card2, card3, note1, console])\ng1 = Query(\"group\", {id: \"52172e8c\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"52172e8c\"})\nf1 = Mutation(\"flag\", {group: \"52172e8c\"})\ncard1 = GroupCard(g1, \"Collections holding an empty item now throw instead of returning an empty list\", ValueDiff(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\ng2 = Query(\"group\", {id: \"6c5a1a69\"})\ni2 = Mutation(\"mark_intended\", {group: \"6c5a1a69\"})\nf2 = Mutation(\"flag\", {group: \"6c5a1a69\"})\ncard2 = GroupCard(g2, \"The error thrown for an empty item in a project stage changed\", ValueDiff(g2), Action([@Run(i2), @Run(g2)]), @Run(f2))\ng3 = Query(\"group\", {id: \"38900b67\"}, {})\ni3 = Mutation(\"mark_intended\", {group: \"38900b67\"})\nf3 = Mutation(\"flag\", {group: \"38900b67\"})\ncard3 = GroupCard(g3, \"A negative skip value now drops an item from the result\", ValueDiff(g3), Action([@Run(i3), @Run(g3)]), @Run(f3))\nnote1 = Note(\"Each group lists inputs whose results changed between main and the pull request.\")\n$collection = null\n$pipeline = null\nprobe = Query(\"probe\", {fn: \"src/modash/aggregation.ts#aggregate\", args: [$collection, $pipeline]}, {})\nconsole = Console(\"src/modash/aggregation.ts#aggregate\", [ListInput(\"collection\", $collection), JsonInput(\"pipeline\", $pipeline)], probe)"
+    },
+    "7a5f9f6b5fa0db9fbfa6e60738b8ab1d927bff013ebe6aa68af888998dc3e8a6": {
+      "text": "root = FunctionScreen(\"src/modash/aggregation.ts#$lookup\", [card1, card2, note1, console])\ng1 = Query(\"group\", {id: \"3849eb1f\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"3849eb1f\"})\nf1 = Mutation(\"flag\", {group: \"3849eb1f\"})\ncard1 = GroupCard(g1, \"Empty documents in the collection now throw instead of returning a result\", ValueDiff(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\ng2 = Query(\"group\", {id: \"40d4b6f6\"}, {})\ni2 = Mutation(\"mark_intended\", {group: \"40d4b6f6\"})\nf2 = Mutation(\"flag\", {group: \"40d4b6f6\"})\ncard2 = GroupCard(g2, \"Dotted foreign field names now match as plain keys, so matches changed\", ValueDiff(g2), Action([@Run(i2), @Run(g2)]), @Run(f2))\nnote1 = Note(\"Both changes come from direct property access when a field has no dots.\")\n$collection = null\n$arg1 = null\nprobe = Query(\"probe\", {fn: \"src/modash/aggregation.ts#$lookup\", args: [$collection, $arg1]}, {})\nconsole = Console(\"src/modash/aggregation.ts#$lookup\", [ListInput(\"collection\", $collection), JsonInput(\"arg1\", $arg1)], probe)"
+    },
+    "a79f49a58bd5ef86e2a960724b87ffd97c3eb32da8c30bce8070376e2fbaae37": {
+      "text": "root = FunctionScreen(\"src/modash/aggregation.ts#$group\", [card1, card2, card3, note1, console])\ng1 = Query(\"group\", {id: \"fc6d84ae\"}, {})\ni1 = Mutation(\"mark_intended\", {group: \"fc6d84ae\"})\nf1 = Mutation(\"flag\", {group: \"fc6d84ae\"})\ncard1 = GroupCard(g1, \"A missing document in the collection now throws instead of returning a group\", ValueDiff(g1), Action([@Run(i1), @Run(g1)]), @Run(f1))\ng2 = Query(\"group\", {id: \"19a54585\"}, {})\ni2 = Mutation(\"mark_intended\", {group: \"19a54585\"})\nf2 = Mutation(\"flag\", {group: \"19a54585\"})\ncard2 = GroupCard(g2, \"Groups with a missing key now come out in another order\", TwoLists(g2), Action([@Run(i2), @Run(g2)]), @Run(f2))\ng3 = Query(\"group\", {id: \"a7fd3ce7\"}, {})\ni3 = Mutation(\"mark_intended\", {group: \"a7fd3ce7\"})\nf3 = Mutation(\"flag\", {group: \"a7fd3ce7\"})\ncard3 = GroupCard(g3, \"Missing specifications now throw an error with a described message\", ValueDiff(g3), Action([@Run(i3), @Run(g3)]), @Run(f3))\nnote1 = Note(\"Try your own collection and specifications in the console below.\")\n$collection = null\n$specifications = null\nprobe = Query(\"probe\", {fn: \"src/modash/aggregation.ts#$group\", args: [$collection, $specifications]}, {})\nconsole = Console(\"src/modash/aggregation.ts#$group\", [ListInput(\"collection\", $collection), JsonInput(\"specifications\", $specifications)], probe)"
+    }
+  }
+}
