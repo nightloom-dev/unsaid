@@ -35,5 +35,20 @@ export function stamp(): unknown[] {
     crypto.getRandomValues(new Uint8Array(4)),
     crypto.randomUUID(),
     performance.now(),
+    // Ways around the instance: prototypes, and Temporal.
+    Crypto.prototype.getRandomValues.call(crypto, new Uint8Array(2)),
+    Performance.prototype.now.call(performance),
+    temporal.Now.instant().epochMilliseconds,
+    temporal.Now.timeZoneId(),
+    String(temporal.Now.plainDateISO()),
+    String(temporal.Now.zonedDateTimeISO()),
+    temporal.Instant.fromEpochMilliseconds(0).toLocaleString(),
   ];
+}
+
+/** Temporal is newer than the TypeScript library of this repo. */
+const temporal = (globalThis as unknown as { Temporal: TemporalLike }).Temporal;
+interface TemporalLike {
+  Now: { instant(): { epochMilliseconds: number }; timeZoneId(): string; plainDateISO(): unknown; zonedDateTimeISO(): unknown };
+  Instant: { fromEpochMilliseconds(ms: number): { toLocaleString(): string } };
 }

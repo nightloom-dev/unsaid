@@ -140,6 +140,38 @@ function fixTimeZone(RealDate: DateConstructor, now: number, timeZone: string, l
   }
 }
 
+/** `Temporal.Now` reads the frozen clock in UTC; `toLocaleString` of Temporal values uses the fixed locale (and zone, for an instant). */
+function fixTemporal(env: { frozenNow: number; timeZone: string; locale: string }): void {
+  type Zoned = { toPlainDateTime(): unknown; toPlainDate(): unknown; toPlainTime(): unknown };
+  const temporal = scope['Temporal'] as
+    | (Record<string, { prototype: object }> & { Now: object; Instant: { fromEpochMilliseconds(ms: number): { toZonedDateTimeISO(tz: string): Zoned } } })
+    | undefined;
+  if (typeof temporal !== 'object' || temporal === null) return;
+  const instant = () => temporal.Instant.fromEpochMilliseconds(env.frozenNow);
+  const zoned = (tz?: string) => instant().toZonedDateTimeISO(tz ?? env.timeZone);
+  const now: Record<string, (tz?: string) => unknown> = {
+    instant,
+    timeZoneId: () => env.timeZone,
+    zonedDateTimeISO: zoned,
+    plainDateTimeISO: (tz) => zoned(tz).toPlainDateTime(),
+    plainDateISO: (tz) => zoned(tz).toPlainDate(),
+    plainTimeISO: (tz) => zoned(tz).toPlainTime(),
+  };
+  for (const [name, fn] of Object.entries(now)) define(temporal.Now, name, { value: fn, writable: true });
+  for (const name of ['Instant', 'ZonedDateTime', 'PlainDateTime', 'PlainDate', 'PlainTime', 'PlainYearMonth', 'PlainMonthDay', 'Duration']) {
+    const proto = temporal[name]?.prototype as Record<string, (...a: unknown[]) => unknown> | undefined;
+    const real = proto?.['toLocaleString'];
+    if (!proto || typeof real !== 'function') continue;
+    define(proto, 'toLocaleString', {
+      writable: true,
+      value: function (this: unknown, locales?: unknown, options?: unknown) {
+        const zone = name === 'Instant' ? { timeZone: env.timeZone, ...(options as object) } : options;
+        return real.call(this, locales ?? env.locale, zone);
+      },
+    });
+  }
+}
+
 /** Installs everything. Called once, by the runtime, before the module under test is evaluated. */
 export function install(env: { frozenNow: number; timeZone: string; locale: string }): void {
   fixTimeZone(Date, env.frozenNow, env.timeZone, env.locale);
@@ -149,8 +181,10 @@ export function install(env: { frozenNow: number; timeZone: string; locale: stri
     for (let i = 0; i < out.length; i += 1) out[i] = Math.floor(random() * 256);
     return view;
   };
-  define(crypto, 'getRandomValues', { value: bytes, writable: true });
-  define(crypto, 'randomUUID', {
+  // On the prototypes, so `Crypto.prototype.getRandomValues.call(crypto, …)` is the seeded stream too.
+  const cryptoProto = Object.getPrototypeOf(crypto) as object;
+  define(cryptoProto, 'getRandomValues', { value: bytes, writable: true });
+  define(cryptoProto, 'randomUUID', {
     writable: true,
     value: () => {
       const b = bytes(new Uint8Array(16)) as Uint8Array;
@@ -160,8 +194,10 @@ export function install(env: { frozenNow: number; timeZone: string; locale: stri
       return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
     },
   });
-  define(performance, 'now', { value: () => 0, writable: true });
-  define(performance, 'timeOrigin', { get: () => env.frozenNow });
+  const performanceProto = Object.getPrototypeOf(performance) as object;
+  define(performanceProto, 'now', { value: () => 0, writable: true });
+  define(performanceProto, 'timeOrigin', { get: () => env.frozenNow });
+  fixTemporal(env);
 
   // Timers live only as long as the call that made them.
   const [realTimeout, realInterval] = [setTimeout, setInterval];

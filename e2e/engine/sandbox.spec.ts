@@ -122,6 +122,14 @@ for (const [timezoneId, locale] of [
           'en-US',
         ],
       );
+      expect((first as { value: unknown[] }).value.slice(20)).toStrictEqual([
+        0,
+        env.frozenNow,
+        'UTC',
+        '2026-01-01',
+        '2026-01-01T00:00:00+00:00[UTC]',
+        '1/1/1970, 12:00:00 AM',
+      ]);
       expect(env).toMatchObject({ timeZone: 'UTC', locale: 'en-US' });
     });
   });
