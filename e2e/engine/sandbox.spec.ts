@@ -137,6 +137,8 @@ test('patched promises, matchers and timers cannot rewrite an outcome or carry a
   expect(await call(page, 'old', FORGE, 'leaveTimer', [[]])).toStrictEqual([returned('set')]);
   await page.waitForTimeout(100);
   expect(await call(page, 'old', FORGE, 'lateCount', [[]])).toStrictEqual([returned(0)]);
+  // The array iterator is patched now too: an error still reads as itself.
+  expect(await call(page, 'old', FORGE, 'failPlain', [[]])).toStrictEqual([{ kind: 'throw', name: 'TypeError', message: 'boom' }]);
 });
 
 test('the frame checks its policy before it runs anything, and refuses one that lets a Worker reach the network', async ({ page }) => {

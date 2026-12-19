@@ -113,7 +113,9 @@ function isError(value: unknown): value is Error {
 function thrown(value: unknown): Outcome {
   try {
     if (isError(value)) {
-      const [name, message] = [toText(value.name), toText(value.message)];
+      // Two plain reads: array destructuring would go through an `Array.prototype[Symbol.iterator]` of the code under test.
+      const name = toText(value.name);
+      const message = toText(value.message);
       const reason = blockedBy(name, message);
       return reason ? { kind: 'blocked', reason } : { kind: 'throw', name, message };
     }
