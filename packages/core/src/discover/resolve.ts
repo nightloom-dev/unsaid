@@ -3,6 +3,9 @@ import { parseModule } from './module.ts';
 import type { Decl, Module, TS } from './module.ts';
 
 const SOURCE = ['.ts', '.tsx', '.js', '.jsx', '.mjs'];
+// Tried in TypeScript's order from a TypeScript file, JavaScript first from a JavaScript one: each miss is a request.
+const TS_FIRST = ['.ts', '.tsx', '.d.ts', '/index.ts', '/index.tsx', '/index.d.ts', '.js', '.jsx', '.mjs', '/index.js', '/index.jsx', '/index.mjs'];
+const JS_FIRST = [...TS_FIRST.slice(6), ...TS_FIRST.slice(0, 6)];
 /** How many re-exports in a row are followed before giving up. */
 const MAX_HOPS = 5;
 
@@ -29,14 +32,18 @@ function normalize(path: string): string {
   return out.join('/');
 }
 
-/** The files a specifier may mean, in the order they are tried. */
-function candidates(base: string): string[] {
+/** Imports of data and assets: never a source file, so no file is asked for (each miss is a network request). */
+const ASSET = /\.(json|css|scss|sass|less|svg|png|jpe?g|gif|webp|avif|ico|md|mdx|txt|html|graphql|gql|ya?ml|woff2?|ttf|otf)$/i;
+
+/** The files a specifier may mean, in the order they are tried. A `.d.ts` file is read for its types only. */
+function candidates(base: string, fromJs: boolean): string[] {
   const dot = base.lastIndexOf('.');
   const ext = dot > base.lastIndexOf('/') ? base.slice(dot) : '';
   const stem = base.slice(0, base.length - ext.length);
+  if (ASSET.test(ext)) return [];
   if (ext === '.js' || ext === '.jsx' || ext === '.mjs') return [`${stem}.ts`, `${stem}.tsx`, base];
   if (SOURCE.includes(ext)) return [base];
-  return [...SOURCE.map((e) => base + e), ...SOURCE.map((e) => `${base}/index${e}`)];
+  return (fromJs ? JS_FIRST : TS_FIRST).map((e) => base + e);
 }
 
 export function createLoader(ts: TS, side: Side, read: FileReader): Loader {
@@ -46,8 +53,7 @@ export function createLoader(ts: TS, side: Side, read: FileReader): Loader {
   const load = (path: string): Promise<Module | null> => {
     const known = modules.get(path);
     if (known !== undefined) return known;
-    const isSource = SOURCE.some((ext) => path.endsWith(ext)) && !path.endsWith('.d.ts');
-    const loading = isSource
+    const loading = SOURCE.some((ext) => path.endsWith(ext))
       ? read(side, path).then((text) => (text === null ? null : parseModule(ts, path, text)))
       : Promise.resolve(null);
     modules.set(path, loading);
@@ -77,7 +83,7 @@ export function createLoader(ts: TS, side: Side, read: FileReader): Loader {
     const bases = specifier.startsWith('.')
       ? [normalize(`${from.slice(0, from.lastIndexOf('/') + 1)}${specifier}`)]
       : (await (aliases ??= readAliases()))(specifier);
-    for (const path of bases.flatMap(candidates)) {
+    for (const path of bases.flatMap((base) => candidates(base, /\.(js|jsx|mjs)$/.test(from)))) {
       const module = await load(path);
       if (module !== null) return module;
     }

@@ -120,6 +120,7 @@ export interface FunctionPair {
 
 /**
  * Finds the exported functions the pull request changed, on both sides, and pairs them by export name.
- * Reads only through `read`; a rejection from `read` rejects the result. The result is sorted by `id`.
+ * Reads only through `read`, many files at a time; a rejection from `read` rejects the result. The result is sorted by `id`.
+ * `onProgress` is called each time a changed source file is done: its exported functions read and paired.
  */
-export type Discover = (snapshot: PrSnapshot, read: FileReader) => Promise<FunctionPair[]>;
+export type Discover = (snapshot: PrSnapshot, read: FileReader, onProgress?: (done: number, total: number) => void) => Promise<FunctionPair[]>;

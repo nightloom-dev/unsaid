@@ -22,18 +22,23 @@ interface Found {
 async function exportedFunctions(loader: Loader, path: string | null): Promise<Map<string, Found>> {
   const found = new Map<string, Found>();
   const module = path === null ? null : await loader.load(path);
-  for (const exportName of module?.exports.keys() ?? []) {
-    const located = module ? await loader.locate(module, exportName) : null;
-    if (module && located?.decl.fn) found.set(exportName, { site: { path: module.path, exportName }, ...located, fn: located.decl.fn });
-  }
+  if (module === null) return found;
+  const names = [...module.exports.keys()];
+  const located = await Promise.all(names.map((exportName) => loader.locate(module, exportName)));
+  names.forEach((exportName, i) => {
+    const at = located[i];
+    if (at?.decl.fn) found.set(exportName, { site: { path: module.path, exportName }, ...at, fn: at.decl.fn });
+  });
   return found;
 }
 
 /** The type declarations visible from a module: its own, and those of the relative modules it imports. */
 async function scopeOf(ts: TS, loader: Loader, module: Module): Promise<Scope> {
   const types = new Map(module.types);
-  for (const [local, imported] of module.imports) {
-    const source = await loader.resolve(module.path, imported.from);
+  const imports = [...module.imports];
+  const sources = await Promise.all(imports.map(([, imported]) => loader.resolve(module.path, imported.from)));
+  for (const [i, [local, imported]] of imports.entries()) {
+    const source = sources[i] ?? null;
     const node = source?.types.get(imported.name);
     if (node !== undefined && !types.has(local)) types.set(local, node);
     for (const [name, other] of source?.types ?? []) if (!types.has(name)) types.set(name, other);
@@ -45,18 +50,21 @@ async function scopeOf(ts: TS, loader: Loader, module: Module): Promise<Scope> {
 async function surroundings(loader: Loader, found: Found, changed: Set<string>): Promise<string> {
   const reached = reach(found.module, found.decl);
   const parts = reached.slice(1).map((decl) => `${decl.name}=${decl.text}`);
-  for (const name of new Set(reached.flatMap((decl) => [...decl.refs]))) {
-    const imported = found.module.imports.get(name);
-    if (imported === undefined || imported.typeOnly) continue;
-    const source = await loader.resolve(found.module.path, imported.from);
-    if (source === null || !changed.has(source.path)) continue;
-    const body = await loader.locate(source, imported.name);
-    parts.push(`${name}<-${body ? reach(body.module, body.decl).map((decl) => decl.text).join(' ') : source.file.text}`);
-  }
-  return parts.sort().join('\n');
+  const names = [...new Set(reached.flatMap((decl) => [...decl.refs]))];
+  const imported = await Promise.all(
+    names.map(async (name) => {
+      const ref = found.module.imports.get(name);
+      if (ref === undefined || ref.typeOnly) return [];
+      const source = await loader.resolve(found.module.path, ref.from);
+      if (source === null || !changed.has(source.path)) return [];
+      const body = await loader.locate(source, ref.name);
+      return [`${name}<-${body ? reach(body.module, body.decl).map((decl) => decl.text).join(' ') : source.file.text}`];
+    }),
+  );
+  return [...parts, ...imported.flat()].sort().join('\n');
 }
 
-export const discover: Discover = async (snapshot, read) => {
+export const discover: Discover = async (snapshot, read, onProgress) => {
   const ts: TS = (await import('typescript')).default;
   const loaders: Record<Side, Loader> = { old: createLoader(ts, 'old', read), new: createLoader(ts, 'new', read) };
   const files = snapshot.files.filter((file) => SOURCE.test(file.path) && !file.path.endsWith('.d.ts') && file.status !== 'unchanged');
@@ -106,24 +114,32 @@ export const discover: Discover = async (snapshot, read) => {
     });
   };
 
-  for (const file of files) {
-    const old = await exportedFunctions(loaders.old, file.status === 'added' ? null : (file.previousPath ?? file.path));
-    const next = await exportedFunctions(loaders.new, file.status === 'removed' ? null : file.path);
-    for (const name of new Set([...old.keys(), ...next.keys()])) {
-      const [before, after] = [old.get(name) ?? null, next.get(name) ?? null];
-      if (before && after) await pair(before, after);
-      else if (before) alone.old.push(before);
-      else if (after) alone.new.push(after);
-    }
-  }
+  // Files, and the functions of a file, are read at the same time: each file read is a network request in the browser.
+  // The loaders keep one promise per path, and the pairs are sorted at the end, so the answer does not depend on timing.
+  let done = 0;
+  const single = await Promise.all(
+    files.map(async (file) => {
+      const [old, next] = await Promise.all([
+        exportedFunctions(loaders.old, file.status === 'added' ? null : (file.previousPath ?? file.path)),
+        exportedFunctions(loaders.new, file.status === 'removed' ? null : file.path),
+      ]);
+      await Promise.all([...old].map(([name, before]) => next.has(name) && pair(before, next.get(name) ?? null)));
+      onProgress?.((done += 1), files.length);
+      const only = (side: Map<string, Found>, other: Map<string, Found>) => [...side].filter(([name]) => !other.has(name)).map(([, found]) => found);
+      return { old: only(old, next), new: only(next, old) };
+    }),
+  );
+  alone.old.push(...single.flatMap((s) => s.old));
+  alone.new.push(...single.flatMap((s) => s.new));
   // A function that left one changed file and appeared in another under the same name is one function that moved.
+  const rest: [Found | null, Found | null][] = [];
   for (const before of alone.old) {
     const moved = alone.new.filter((after) => after.site.exportName === before.site.exportName);
     const unique = moved.length === 1 && alone.old.filter((other) => other.site.exportName === before.site.exportName).length === 1;
     const after = unique ? (moved[0] ?? null) : null;
     if (after) alone.new.splice(alone.new.indexOf(after), 1);
-    await pair(before, after);
+    rest.push([before, after]);
   }
-  for (const after of alone.new) await pair(null, after);
+  await Promise.all([...rest, ...alone.new.map((after): [null, Found] => [null, after])].map(([before, after]) => pair(before, after)));
   return pairs.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 };

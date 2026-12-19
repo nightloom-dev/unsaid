@@ -119,3 +119,45 @@ describe('discover', () => {
     expect(pairs['optionalCallback']?.params[1]).toMatchObject({ shape: { kind: 'undefined' }, optional: true });
   });
 });
+
+describe('discover over the network', () => {
+  // Each read is a request in the browser: a made-up repo where every read waits a tick and is counted.
+  const REPO: Record<string, string> = {
+    'src/types.d.ts': 'export interface Money { cents: number; currency: string }',
+    'src/price.ts': "import data from './rates.json';\nimport './price.css';\nimport type { Money } from './types';\nexport const show = (m: Money): string => `${m.cents}`;",
+    'src/other.ts': 'export const twice = (n: number): number => n * 2;',
+  };
+  const NEW = { ...REPO, 'src/price.ts': REPO['src/price.ts']?.replace('`${m.cents}`', '`${m.cents} ${m.currency}`') ?? '', 'src/other.ts': 'export const twice = (n: number): number => n + n;' };
+  const network = () => {
+    const asked: string[] = [];
+    let open = 0;
+    let most = 0;
+    const read: FileReader = async (side, path) => {
+      asked.push(`${side} ${path}`);
+      most = Math.max(most, (open += 1));
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      open -= 1;
+      return (side === 'old' ? REPO : NEW)[path] ?? null;
+    };
+    return { asked, read, most: () => most };
+  };
+
+  it('asks for no file behind a data or style import, reads types from a .d.ts, and reads files at the same time', async () => {
+    const net = network();
+    const progress: [number, number][] = [];
+    const pairs = await discover(snapshot(['src/price.ts'], ['src/other.ts']), net.read, (done, total) => progress.push([done, total]));
+    expect(pairs.map((pair) => pair.id)).toStrictEqual(['src/other.ts#twice', 'src/price.ts#show']);
+    expect(byName(pairs)['show']?.params[0]?.shape).toStrictEqual({
+      kind: 'object',
+      fields: [
+        { name: 'cents', shape: { kind: 'number' }, optional: false },
+        { name: 'currency', shape: { kind: 'string' }, optional: false },
+      ],
+    });
+    expect(net.asked.filter((ask) => /rates|price\.css/.test(ask))).toStrictEqual([]);
+    expect(net.asked.filter((ask) => ask.startsWith('new src/types'))).toStrictEqual(['new src/types.ts', 'new src/types.tsx', 'new src/types.d.ts']);
+    expect(net.most()).toBeGreaterThan(1);
+    expect(progress.map(([, total]) => total)).toStrictEqual([2, 2]);
+    expect(progress.map(([done]) => done)).toStrictEqual([1, 2]);
+  });
+});
