@@ -52,6 +52,8 @@ const pad = (n: number, width = 2) => String(n).padStart(width, '0');
 /** Text that names its own offset or zone, or an ISO date without a time (which JavaScript reads as UTC anyway). */
 const ZONED = /(?:Z|[+-]\d\d(?::?\d\d)?|\b(?:GMT|UTC|UT|[ECMP][SD]T))\s*(?:\([^)]*\))?$/i;
 const DATE_ONLY = /^[+-]?\d{4,6}(?:-\d\d(?:-\d\d)?)?$/;
+/** An ISO date and time without an offset: read as UTC exactly by adding `Z`. */
+const ISO_LOCAL = /^[+-]?\d{4,6}-\d\d-\d\d[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?$/;
 
 /** Makes local time UTC: the constructor, parsing, getters, setters, text, and `Intl.DateTimeFormat`. */
 function fixTimeZone(RealDate: DateConstructor, now: number, timeZone: string, locale: string): void {
@@ -59,10 +61,11 @@ function fixTimeZone(RealDate: DateConstructor, now: number, timeZone: string, l
   const real = { ...Object.fromEntries(Object.getOwnPropertyNames(proto).map((k) => [k, proto[k]])) } as typeof proto;
   const call = (name: string, date: Date, ...args: unknown[]) => (real[name] as (...a: unknown[]) => unknown).call(date, ...args);
 
-  // Local wall-clock text → the same wall clock in UTC. ponytail: a time inside a DST gap of the real zone shifts by the gap.
+  // Local wall-clock text → the same wall clock in UTC. ponytail: a non-ISO text inside a DST gap of the real zone shifts by the gap.
   const parse = (text: string): number => {
-    const time = RealDate.parse(text);
     const trimmed = text.trim();
+    if (ISO_LOCAL.test(trimmed)) return RealDate.parse(`${trimmed}Z`);
+    const time = RealDate.parse(text);
     if (Number.isNaN(time) || ZONED.test(trimmed) || DATE_ONLY.test(trimmed)) return time;
     const local = new RealDate(time);
     const out = new RealDate(0);

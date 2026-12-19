@@ -1,0 +1,128 @@
+/** The real bundler and the real sandbox on our own fixtures (no pull request code): network, time limit, surroundings, traps. */
+import { expect, test } from '@playwright/test';
+import type { Outcome } from '@unsaid/core';
+import { both, call, fixture, openEngine, start } from './engine.ts';
+
+const PROBE = 'src/probe.ts';
+const STATE = 'src/state.ts';
+const files = {
+  [PROBE]: fixture('e2e/fixtures/sandbox/probe.ts'),
+  [STATE]: fixture('e2e/fixtures/sandbox/state.ts'),
+  'src/broken.ts': fixture('e2e/fixtures/sandbox/broken.ts'),
+  'src/loads-network.ts': fixture('e2e/fixtures/sandbox/loads-network.ts'),
+};
+const returned = (value: unknown): Outcome => ({ kind: 'return', value: value as never });
+const blocked = (code: string, detail: string) => ({ kind: 'blocked', reason: { code, detail } });
+
+test.beforeEach(async ({ page }) => openEngine(page));
+
+test('values cross as codec values, errors and thrown values are outcomes', async ({ page }) => {
+  expect(await start(page, both(files), STATE, ['echo', 'fail'])).toBeNull();
+  const values = [{ $: 'date', iso: '2024-02-29T00:00:00.000Z' }, { $: 'bytes', type: 'Uint8Array', values: [1, 255] }, { $: 'bigint', value: '-7' }, { $$a: { $: 'nan' } }];
+  expect(await call(page, 'old', STATE, 'echo', values.map((v) => [v]))).toStrictEqual(values.map(returned));
+  expect(await call(page, 'new', STATE, 'fail', [['error'], ['object']])).toStrictEqual([
+    { kind: 'throw', name: 'RangeError', message: 'out of range' },
+    { kind: 'throw', name: 'Thrown', message: '{ kind: "object" }' },
+  ]);
+});
+
+test('the sandbox has no network: every API is cut off and nothing reaches the server (AC-09)', async ({ page, context }) => {
+  const hits: string[] = [];
+  await context.route('**/probe/**', (route) => (hits.push(route.request().url()), route.fulfill({ status: 200, body: 'probe', headers: { 'access-control-allow-origin': '*' } })));
+  const sockets: string[] = [];
+  page.on('websocket', (ws) => sockets.push(ws.url()));
+
+  // Control: a Worker of the app page (no sandbox policy) does reach the route, so a zero below means blocked.
+  const control = await page.evaluate(async () => {
+    const worker = new Worker(URL.createObjectURL(new Blob([`fetch(location.origin.replace('blob:', '') + '/probe/control').then((r) => postMessage(r.status), (e) => postMessage(String(e)))`])));
+    return new Promise((resolve) => (worker.onmessage = (e) => resolve(e.data)));
+  });
+  expect([control, hits.length]).toStrictEqual([200, 1]);
+  hits.length = 0;
+
+  const names = ['fetchUrl', 'fetchCaught', 'fetchAround', 'xhr', 'webSocket', 'eventSource', 'scripts', 'dynamicImport'];
+  expect(await start(page, both(files), PROBE, names, { callTimeoutMs: 3000 })).toBeNull();
+  const url = new URL('/probe/x.js', page.url()).href;
+  const outcomes = await Promise.all(names.map((name) => call(page, 'old', PROBE, name, [[url]])));
+  expect(outcomes.flat()).toStrictEqual([
+    blocked('network', 'fetch'),
+    blocked('network', 'fetch'),
+    blocked('network', 'fetch'),
+    blocked('network', 'XMLHttpRequest'),
+    blocked('network', 'WebSocket'),
+    blocked('network', 'EventSource'),
+    blocked('network', 'importScripts'),
+    blocked('network', 'import()'),
+  ]);
+  await page.waitForTimeout(500);
+  expect([hits, sockets]).toStrictEqual([[], []]);
+});
+
+test('eval, the DOM, Node globals and location are blocked with their reason', async ({ page }) => {
+  expect(await start(page, both(files), PROBE, ['indirectEval', 'newFunction', 'useDocument', 'useProcess', 'useLocation'])).toBeNull();
+  const run = (name: string, args: string[]) => call(page, 'new', PROBE, name, [args]);
+  expect([
+    ...(await run('indirectEval', ['1 + 1'])),
+    ...(await run('newFunction', ['return 1'])),
+    ...(await run('useDocument', [])),
+    ...(await run('useProcess', [])),
+    ...(await run('useLocation', [])),
+  ]).toStrictEqual([blocked('eval', 'eval'), blocked('eval', 'eval'), blocked('dom', 'document'), blocked('node-builtin', 'process'), blocked('dom', 'location')]);
+});
+
+test('a call over the time limit is a timeout; the Worker is replaced and the batch goes on (AC-10)', async ({ page }) => {
+  expect(await start(page, both(files), STATE, ['count', 'hang', 'never'], { callTimeoutMs: 300 })).toBeNull();
+  expect(await call(page, 'old', STATE, 'count', [[], []])).toStrictEqual([returned(1), returned(2)]);
+  const t0 = Date.now();
+  expect(await call(page, 'old', STATE, 'hang', [['ab'], ['hang'], ['abc']])).toStrictEqual([returned(2), { kind: 'timeout' }, returned(3)]);
+  expect(Date.now() - t0).toBeLessThan(3000);
+  // The fresh Worker starts with fresh module state; the other side kept its Worker.
+  expect(await call(page, 'old', STATE, 'count', [[]])).toStrictEqual([returned(1)]);
+  expect(await call(page, 'new', STATE, 'never', [[]])).toStrictEqual([{ kind: 'timeout' }]);
+  expect(await page.evaluate(() => 1 + 1)).toBe(2);
+});
+
+test('a module that throws while loading answers that for every call', async ({ page }) => {
+  expect(await start(page, both(files), 'src/broken.ts', ['read'])).toBeNull();
+  const [first] = await call(page, 'old', 'src/broken.ts', 'read', [[], []]);
+  expect(first).toMatchObject({ kind: 'throw', name: 'SyntaxError' });
+  expect(await start(page, both(files), 'src/loads-network.ts', ['ready'])).toBeNull();
+  expect(await call(page, 'new', 'src/loads-network.ts', 'ready', [[]])).toStrictEqual([blocked('network', 'fetch')]);
+});
+
+for (const [timezoneId, locale] of [
+  ['Asia/Tokyo', 'ja-JP'],
+  ['America/Los_Angeles', 'de-DE'],
+]) {
+  test.describe(`in ${timezoneId}, ${locale}`, () => {
+    test.use({ timezoneId, locale });
+    test('the surroundings are fixed: the same values twice, on both sides, in any zone (AC-11)', async ({ page }) => {
+      const stamps = async () => {
+        expect(await start(page, both(files), STATE, ['stamp'])).toBeNull();
+        return [...(await call(page, 'old', STATE, 'stamp', [[], []])), ...(await call(page, 'new', STATE, 'stamp', [[]]))];
+      };
+      const [first, ...rest] = [...(await stamps()), ...(await stamps())];
+      expect(rest).toStrictEqual([first, first, first, first, first]);
+      const env = await page.evaluate(() => window.exec!.env());
+      expect((first as { value: unknown[] }).value.slice(0, 14)).toStrictEqual(
+        [
+          env.frozenNow,
+          '2026-01-01T00:00:00.000Z',
+          'Thu Jan 01 2026 00:00:00 GMT+0000 (Coordinated Universal Time)',
+          'Thu Jan 01 2026 00:00:00 GMT+0000 (Coordinated Universal Time)',
+          '2024-03-01T00:00:00.000Z',
+          Date.UTC(2024, 2, 10, 2, 30),
+          Date.UTC(2024, 0, 2, 10),
+          12,
+          0,
+          '1/1/1970, 12:00:00 AM',
+          'UTC',
+          '1/1/1970',
+          '1,234.5',
+          'en-US',
+        ],
+      );
+      expect(env).toMatchObject({ timeZone: 'UTC', locale: 'en-US' });
+    });
+  });
+}
