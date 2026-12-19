@@ -10,7 +10,7 @@
 |---|---|
 | `briefs.ts` | `LIMITS`, `nameSchema`, `shaSchema`, `prRefSchema`, `ParamBrief`, `functionBriefSchema` / `FunctionBrief`, `groupBriefSchema` / `GroupBrief`, `prTextSchema` / `PrText`, `labelSchema` / `Label` |
 | `routes.ts` | `planRequestSchema` / `PlanRequest`, `planResponseSchema` / `PlanResponse`, `labelsRequestSchema` / `LabelsRequest`, `labelsResponseSchema` / `LabelsResponse`, `screenRequestSchema` / `ScreenRequest`, `screenEventSchema` / `ScreenEvent`, `ErrorCode`, `ERROR_STATUS`, `errorBodySchema` / `ErrorBody`, `healthSchema` / `Health`, `pullsProxySchema`, `compareProxySchema` |
-| `gallery.ts` | `ENGINE_VERSION`, `StepRequests`, `Step`, `stepAnswerSchemas`, `StepAnswer<S>`, `stepKey(step, request)`, `galleryFileSchema` / `GalleryFile`, `galleryTileSchema` / `GalleryTile`, `galleryIndexSchema` |
+| `gallery.ts` | `ENGINE_VERSION`, `StepRequests`, `Step`, `stepAnswerSchemas`, `StepAnswer<S>`, `stepKey(step, request)`, `galleryFileSchema` / `GalleryFile`, `galleryTileSchema` / `GalleryTile`, `galleryIndexSchema`, `recordingSchema` / `Recording` (what `?record` downloads), `galleryFromRecording(slug, recording, { model, recordedAt })` → `{ file, tile }` |
 
 ## Shapes
 

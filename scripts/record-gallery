@@ -2,16 +2,18 @@
 # Writes web/public/gallery/<slug>.json, one gallery hero, from a recording of a live analysis, and puts its tile
 # into web/public/gallery/_index.json (the landing's gallery; a tile with the same slug is replaced).
 #
-# The recording itself is made by hand, once per hero: it needs the live server with the model key (every uncached
-# step is a paid model call) and a browser, because pull request code runs only in the browser sandbox (INV-1).
-#   1. Start both dev servers, the server with ANTHROPIC_API_KEY in its environment:
-#        npm run dev -w server      npm run dev -w web
-#   2. Open the hero's pull request in the app (http://localhost:5273) and wait for the verdict.
-#   3. Save { snapshot, steps, verdict, fn } as JSON, where snapshot and verdict are the analysis state's, steps is the
-#      pipeline's `recording()` (step answers by step key) and fn is the name of the function the tile leads with.
-#      Check that every function has a model screen.
-#   4. scripts/record-gallery <slug> <recording.json>
-#   5. Open the hero in gallery mode with /api blocked (AC-20): the verdict, labels and screens must be the same.
+# The recording is made by a person, once per hero, in their own browser: pull request code runs only in the browser
+# sandbox (INV-1), and the live model steps run on the production server.
+#   1. Open https://unsaid-azure.vercel.app/?record
+#   2. Paste the hero's pull request link and press Analyse.
+#   3. Wait for the verdict. Under it, "Download recording" saves <owner>-<repo>-<n>.json:
+#      { snapshot, steps, verdict, fn } (steps: the pipeline's `recording()`, step answers by step key;
+#      fn: the first function with an unsaid change, else the first one). If it lists functions with the default
+#      screen instead of the model's, record again, or send the file anyway (its button says "anyway").
+#   4. Send the file to the lead.
+# The lead then runs, with the file name without .json as the slug:
+#   scripts/record-gallery <slug> <recording.json>
+# and opens the hero in gallery mode with /api blocked (AC-20): the verdict, labels and screens must be the same.
 # A gallery answer is found by its step key, so it must come from the same engine version (ENGINE_VERSION).
 set -euo pipefail
 cd "$(dirname "$0")/.."

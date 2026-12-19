@@ -24,6 +24,8 @@
 
 `web/fixtures/tsconfig.json` type-checks the fixtures with the app (`tsc -p web/fixtures`, part of `npm run typecheck`). Fixtures are never imported by `web/src` code, only by its tests. The preview's tools answer `group` from the fixture state, so its screens run through the Renderer like live ones.
 
+**Recording a gallery hero.** Pull request code runs only in a visitor's browser, so a person records each hero, in three clicks: open `https://unsaid-azure.vercel.app/?record`, paste the pull request link and press Analyse, wait for the verdict, press "Download recording" under it, and send the file (`<owner>-<repo>-<n>.json`) to the lead, who runs `scripts/record-gallery <slug> <file>`. With `?record` (kept on every link of the app) the analysis page loads `screens/record.tsx` lazily; without it that module is never fetched. The file is `{ snapshot, steps, verdict, fn }` (`recordingSchema` of `packages/api`): `steps` is the pipeline's `recording()`, `verdict` the one a replay starts from (nothing marked intended), `fn` the first function with an unsaid change, else the first one. Before the download the recorder names every function that ran with groups but shows the default screen, not the model's; it still offers the file, marked "anyway". `galleryFromRecording` is the one transform from such a file to a gallery file and its tile, for the script and the tests.
+
 **Modules.**
 
 - `styles/`: `tokens.css` (colour in oklch, one amber accent, Geist and Geist Mono, type scale, spacing, radii, motion), `base.css` (reset, focus ring, buttons, chips, badges, cards, keyframes; under reduced motion nothing animates), `tracks.tsx` (the motif: the main and PR lines that part where behaviour diverges: `ForkGlyph`, `HeroTracks`, `RunTracks`).
