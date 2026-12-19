@@ -121,6 +121,17 @@ test('patched prototypes never see the private port or an outcome: data getter, 
   expect(await call(page, 'old', FORGE, 'patchHits', [[]])).toStrictEqual([returned(0)]);
 });
 
+test('patched promises cannot rewrite an outcome', async ({ page }) => {
+  const FORGE = 'src/forge.ts';
+  const names = ['patchThen', 'patchPromiseConstructor', 'reachCaught', 'small'];
+  expect(await start(page, both(files), FORGE, names, { callTimeoutMs: 5000 })).toBeNull();
+  for (const name of ['patchThen', 'patchPromiseConstructor']) {
+    expect(await call(page, 'old', FORGE, name, [[]])).toStrictEqual([returned('patched')]);
+    expect([name, await call(page, 'old', FORGE, 'reachCaught', [[]])]).toStrictEqual([name, [blocked('network', 'fetch')]]);
+    expect(await call(page, 'old', FORGE, 'small', [[], []])).toStrictEqual([returned(1), returned(1)]);
+  }
+});
+
 test('the frame checks its policy before it runs anything, and refuses one that lets a Worker reach the network', async ({ page }) => {
   const hello = (extra: string) =>
     page.evaluate((extra) => window.engine.frameHello((hash) => window.engine.frameCsp(hash) + extra), extra) as Promise<unknown>;

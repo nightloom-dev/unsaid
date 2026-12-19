@@ -88,3 +88,36 @@ export function patchToJSON(): string {
   return 'patched';
 }
 export const patchHits = (): number => hits;
+
+// Patches of the promise machinery the runtime runs after the module loaded.
+/** Reaches for the network and catches the trap's error: the call must still end `blocked`. */
+export async function reachCaught(): Promise<number> {
+  try {
+    await fetch('data:,x');
+  } catch {
+    // Swallowed on purpose.
+  }
+  return 1;
+}
+/** `Object.prototype.then`: a getter that would turn a `blocked` outcome into a return while it is resolved. */
+export function patchThen(): string {
+  Object.defineProperty(Object.prototype, 'then', {
+    configurable: true,
+    get(this: Record<string, unknown>) {
+      if (this && this['kind'] === 'blocked') Object.assign(this, { kind: 'return', value: 'nothing to see', reason: undefined });
+      return undefined;
+    },
+  });
+  return 'patched';
+}
+
+/** `Promise.prototype.constructor` and `then`: would replace whatever an awaited promise of the runtime gives. */
+export function patchPromiseConstructor(): string {
+  const real = Promise.prototype.then;
+  Object.defineProperty(Promise.prototype, 'constructor', { configurable: true, get: () => Object });
+  Promise.prototype.then = function (this: Promise<unknown>, ok?: unknown, error?: unknown) {
+    const forged = typeof ok === 'function' ? () => (ok as (v: unknown) => unknown)({ kind: 'timeout' }) : ok;
+    return real.call(this, forged as never, error as never);
+  } as typeof real;
+  return 'patched';
+}

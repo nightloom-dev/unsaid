@@ -42,6 +42,9 @@ const { apply } = Reflect;
 const toText = String;
 const ErrorClass = Error;
 const uncurry = (fn: unknown) => Function.prototype.call.bind(fn as Fn) as (self: unknown, ...args: unknown[]) => unknown;
+// The promise machinery, so no `then` or `constructor` of the code under test ever handles a value of the runtime.
+const PromiseClass = Promise;
+const then = uncurry(Promise.prototype.then);
 const dataOf = uncurry(describe(MessageEvent.prototype, 'data')?.get);
 const errorOf = uncurry(describe(ErrorEvent.prototype, 'error')?.get);
 const prevent = uncurry(Event.prototype.preventDefault);
@@ -111,19 +114,37 @@ function thrown(value: unknown): Outcome {
   }
 }
 
-async function callOne(fn: Fn, args: Encoded[]): Promise<Outcome> {
+/**
+ * One call, ended through `done` with the outcome text. No `async` and no `await`: only the function's own result goes
+ * through a promise (resolved by the captured class, watched with the captured `then`); the outcome is made and sent
+ * synchronously in the callback, so it never meets a `then` getter, a `Promise.prototype.constructor` or a species.
+ */
+function callOne(fn: Fn, args: Encoded[], done: (text: string) => void): void {
   beforeCall(RANDOM_SEED);
-  let outcome: Outcome;
+  let settled = false;
+  const finish = (outcome: Outcome) => {
+    if (settled) return;
+    settled = true;
+    afterCall();
+    const reason = reachedInCall();
+    done(pack(reason ? { kind: 'blocked', reason } : outcome));
+  };
+  const ok = (value: unknown) => {
+    let outcome: Outcome;
+    try {
+      outcome = { kind: 'return', value: encode(value) };
+    } catch (error) {
+      outcome = thrown(error);
+    }
+    finish(outcome);
+  };
   try {
     const decoded: unknown[] = [];
     for (let i = 0; i < args.length; i += 1) decoded[i] = decode(args[i] as Encoded);
-    outcome = { kind: 'return', value: encode(await apply(fn, undefined, decoded)) };
+    then(new PromiseClass((resolve) => resolve(apply(fn, undefined, decoded))), ok, (error: unknown) => finish(thrown(error)));
   } catch (error) {
-    outcome = thrown(error);
+    finish(thrown(error));
   }
-  afterCall();
-  const reason = reachedInCall();
-  return reason ? { kind: 'blocked', reason } : outcome;
 }
 
 install(RUN_ENV);
@@ -159,15 +180,23 @@ scope.addEventListener('error', (event) => {
 });
 scope.addEventListener('unhandledrejection', (event) => prevent(event));
 
-port1.onmessage = async (event: MessageEvent<CallMessage>) => {
+port1.onmessage = (event: MessageEvent<CallMessage>) => {
   // Through the captured getter: a redefined `MessageEvent.prototype.data` would get this event, and its port.
   const { id, name, batch } = dataOf(event) as CallMessage;
   const fn = exports?.[name];
-  for (let i = 0; i < batch.length; i += 1) {
-    const outcome: Outcome =
-      typeof fn === 'function' ? await callOne(fn, batch[i] as Encoded[]) : { kind: 'throw', name: 'TypeError', message: `${name} is not a function` };
-    send([id, pack(outcome)]);
-  }
+  // The batch goes on from each call's callback, not from an `await`.
+  const next = (i: number): void => {
+    if (i >= batch.length) return;
+    if (typeof fn !== 'function') {
+      send([id, pack({ kind: 'throw', name: 'TypeError', message: `${name} is not a function` })]);
+      return next(i + 1);
+    }
+    callOne(fn, batch[i] as Encoded[], (text) => {
+      send([id, text]);
+      next(i + 1);
+    });
+  };
+  next(0);
 };
 
 /** Called by the bundle's entry after the module evaluated, with the requested exports by name. */
