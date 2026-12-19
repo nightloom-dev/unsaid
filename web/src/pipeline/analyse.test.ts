@@ -118,6 +118,17 @@ describe('pipeline, live', () => {
     expect(state.verdict).toMatchObject({ found: 1, cannotRun: 1 });
   });
 
+  it('counts the 60 s of a pull request from the run stage: a slow plan step does not leave every function not analysed', async () => {
+    let clock = 0;
+    const slow = adapters([HEROES.csv, HEROES.currency], (path, body) => {
+      if (path === '/api/analysis/plan') clock += 61_000;
+      return server(path, body);
+    });
+    slow.now = () => clock;
+    const state = await finish(createPipeline(slow)(REF, 'live'));
+    expect(state.verdict).toMatchObject({ found: 2, ran: 2, notAnalysed: 0 });
+  });
+
   it('fails with the message when the pull request cannot be read', async () => {
     const unreadable = adapters([HEROES.csv], server);
     unreadable.loadSnapshot = () => Promise.reject(new Error('Not Found'));

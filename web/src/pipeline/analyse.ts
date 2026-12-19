@@ -45,7 +45,7 @@ export interface Analysis {
   cancel(): void;
 }
 
-/** The spec's limits per pull request: at most 12 functions run, 60 s in all, 200 ms per call. */
+/** The spec's limits per pull request: at most 12 functions run, 60 s of runs from the start of the run stage, 200 ms per call. */
 export const PR_LIMITS = { functions: 12, ms: 60_000, callTimeoutMs: 200 } as const;
 
 const stopped = (pair: FunctionPair, status: 'cannot-run' | 'not-analysed', reason: CannotRun): FunctionReport => ({
@@ -120,7 +120,6 @@ async function analyse<B extends Built>(
   executors: Map<string, Executor>,
   cancelled: () => boolean,
 ): Promise<void> {
-  const started = adapters.now();
   const snapshot = mode === 'live' ? await adapters.loadSnapshot(ref) : mode.gallery.snapshot;
   dispatch({ type: 'snapshot', snapshot });
   dispatch({ type: 'stage', stage: 'discover' });
@@ -191,6 +190,8 @@ async function analyse<B extends Built>(
   if (cancelled()) return;
 
   dispatch({ type: 'stage', stage: 'run' });
+  // The 60 s are for running: fetching, the compiler, the builds and the model's plan (up to 2 × 45 s) do not count.
+  const started = adapters.now();
   const reports: FunctionReport[] = [];
   for (const { pairs: group, exec } of ready) {
     for (const pair of group) {
