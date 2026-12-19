@@ -123,7 +123,7 @@ test('patched prototypes never see the private port or an outcome: data getter, 
 
 test('patched promises, matchers and timers cannot rewrite an outcome or carry a timer into the next call', async ({ page }) => {
   const FORGE = 'src/forge.ts';
-  const names = ['patchThen', 'patchPromiseConstructor', 'patchMatchers', 'patchTimers', 'patchSpecies', 'patchDescriptors', 'reachCaught', 'failPlain', 'leaveTimer', 'lateCount', 'small'];
+  const names = ['patchThen', 'patchPromiseConstructor', 'patchMatchers', 'patchTimers', 'patchSpecies', 'patchDescriptors', 'add', 'reachCaught', 'failPlain', 'leaveTimer', 'lateCount', 'small'];
   expect(await start(page, both(files), FORGE, names, { callTimeoutMs: 5000 })).toBeNull();
   for (const name of ['patchThen', 'patchPromiseConstructor']) {
     expect(await call(page, 'old', FORGE, name, [[]])).toStrictEqual([returned('patched')]);
@@ -148,6 +148,8 @@ test('patched promises, matchers and timers cannot rewrite an outcome or carry a
   expect(await call(page, 'old', FORGE, 'leaveTimer', [[]])).toStrictEqual([returned('set')]);
   await page.waitForTimeout(100);
   expect(await call(page, 'old', FORGE, 'lateCount', [[]])).toStrictEqual([returned(0)]);
+  // `patchTimers` left a setter on `Array.prototype[0]`: a later call still gets all its arguments.
+  expect(await call(page, 'old', FORGE, 'add', [[2, 3], [40, 2]])).toStrictEqual([returned(5), returned(42)]);
 });
 
 test('the frame checks its policy before it runs anything, and refuses one that lets a Worker reach the network', async ({ page }) => {

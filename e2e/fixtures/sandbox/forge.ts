@@ -166,3 +166,4 @@ export function patchDescriptors(): string {
   Object.defineProperty(Object.prototype, 'get', { configurable: true, value: undefined });
   return 'patched';
 }
+export const add = (a: number, b: number): number => a + b;

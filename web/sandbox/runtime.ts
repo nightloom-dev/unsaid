@@ -154,7 +154,8 @@ function callOne(fn: Fn, args: Encoded[], done: (text: string) => void): void {
   };
   try {
     const decoded: unknown[] = [];
-    for (let i = 0; i < args.length; i += 1) decoded[i] = decode(args[i] as Encoded);
+    // Own properties through null-prototype descriptors: `decoded[i] = …` could run an `Array.prototype` setter.
+    for (let i = 0; i < args.length; i += 1) defineOwn(decoded, i, own(decode(args[i] as Encoded)));
     const result = new PromiseClass((resolve) => resolve(apply(fn, undefined, decoded)));
     defineOwn(result, 'constructor', own(undefined));
     then(result, ok, (error: unknown) => finish(thrown(error)));
