@@ -89,7 +89,8 @@ export function patchToJSON(): string {
 }
 export const patchHits = (): number => hits;
 
-// Patches of the promise machinery and the matchers the runtime runs after the module loaded.
+// Patches of the promise machinery, the matchers and the timers the runtime runs after the module loaded.
+let late = 0;
 /** Reaches for the network and catches the trap's error: the call must still end `blocked`. */
 export async function reachCaught(): Promise<number> {
   try {
@@ -133,3 +134,15 @@ export function patchMatchers(): string {
   Object.defineProperty(Error, Symbol.hasInstance, { configurable: true, value: () => false });
   return 'patched';
 }
+
+/** The global `clearTimeout`, Set iteration and array index setters: would keep a call's timers alive into the next call. */
+export function patchTimers(): string {
+  globalThis.clearTimeout = () => {};
+  Set.prototype[Symbol.iterator] = function* () {} as never;
+  Set.prototype.clear = () => {};
+  Array.prototype[Symbol.iterator] = function* () {} as never;
+  Object.defineProperty(Array.prototype, '0', { configurable: true, set: () => {} });
+  return 'patched';
+}
+export const leaveTimer = (): string => (setTimeout(() => (late += 1), 0), 'set');
+export const lateCount = (): number => late;

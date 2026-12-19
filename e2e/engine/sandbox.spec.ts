@@ -121,9 +121,9 @@ test('patched prototypes never see the private port or an outcome: data getter, 
   expect(await call(page, 'old', FORGE, 'patchHits', [[]])).toStrictEqual([returned(0)]);
 });
 
-test('patched promises and matchers cannot rewrite an outcome', async ({ page }) => {
+test('patched promises, matchers and timers cannot rewrite an outcome or carry a timer into the next call', async ({ page }) => {
   const FORGE = 'src/forge.ts';
-  const names = ['patchThen', 'patchPromiseConstructor', 'patchMatchers', 'reachCaught', 'failPlain', 'small'];
+  const names = ['patchThen', 'patchPromiseConstructor', 'patchMatchers', 'patchTimers', 'reachCaught', 'failPlain', 'leaveTimer', 'lateCount', 'small'];
   expect(await start(page, both(files), FORGE, names, { callTimeoutMs: 5000 })).toBeNull();
   for (const name of ['patchThen', 'patchPromiseConstructor']) {
     expect(await call(page, 'old', FORGE, name, [[]])).toStrictEqual([returned('patched')]);
@@ -133,6 +133,10 @@ test('patched promises and matchers cannot rewrite an outcome', async ({ page })
   expect(await call(page, 'old', FORGE, 'patchMatchers', [[]])).toStrictEqual([returned('patched')]);
   expect(await call(page, 'old', FORGE, 'failPlain', [[]])).toStrictEqual([{ kind: 'throw', name: 'TypeError', message: 'boom' }]);
   expect(await call(page, 'old', FORGE, 'reachCaught', [[]])).toStrictEqual([blocked('network', 'fetch')]);
+  expect(await call(page, 'old', FORGE, 'patchTimers', [[]])).toStrictEqual([returned('patched')]);
+  expect(await call(page, 'old', FORGE, 'leaveTimer', [[]])).toStrictEqual([returned('set')]);
+  await page.waitForTimeout(100);
+  expect(await call(page, 'old', FORGE, 'lateCount', [[]])).toStrictEqual([returned(0)]);
 });
 
 test('the frame checks its policy before it runs anything, and refuses one that lets a Worker reach the network', async ({ page }) => {

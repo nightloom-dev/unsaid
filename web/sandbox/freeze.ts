@@ -14,7 +14,12 @@ export class Blocked extends Error {
 
 let reached: CannotRun | null = null;
 let state = 0;
-const timers = new Set<number>();
+/** The timers made by the current call. An array walked by index, filled with own properties: no iterator or setter of the code under test is involved. */
+let timers: number[] = [];
+// Captured at load: `afterCall` runs after the module under test, which may have replaced them.
+const realClear = clearTimeout;
+const defineOwn = Object.defineProperty;
+const keepTimer = (id: number) => defineOwn(timers, timers.length, { value: id, writable: true, enumerable: true, configurable: true });
 const scope = globalThis as unknown as Record<string, unknown>;
 
 /** Records the first cut-off API of the current call and gives the error to throw. */
@@ -32,8 +37,9 @@ export function beforeCall(seed: number): void {
   reached = null;
 }
 export function afterCall(): void {
-  for (const id of timers) clearTimeout(id as never);
-  timers.clear();
+  const ids = timers;
+  timers = [];
+  for (let i = 0; i < ids.length; i += 1) realClear(ids[i] as never);
 }
 
 /** mulberry32: a small seeded generator, the same on every browser. */
@@ -224,13 +230,13 @@ export function install(env: { frozenNow: number; timeZone: string; locale: stri
   // Timers live only as long as the call that made them.
   const [realTimeout, realInterval] = [setTimeout, setInterval];
   scope['setTimeout'] = (fn: (...a: unknown[]) => void, ms?: number, ...args: unknown[]) => {
-    const id = realTimeout(() => (timers.delete(id), fn(...args)), ms) as unknown as number;
-    timers.add(id);
+    const id = realTimeout(() => fn(...args), ms) as unknown as number;
+    keepTimer(id);
     return id;
   };
   scope['setInterval'] = (fn: (...a: unknown[]) => void, ms?: number, ...args: unknown[]) => {
     const id = realInterval(fn, ms, ...args) as unknown as number;
-    timers.add(id);
+    keepTimer(id);
     return id;
   };
 
