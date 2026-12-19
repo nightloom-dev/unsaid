@@ -43,6 +43,11 @@ export function stamp(): unknown[] {
     String(temporal.Now.plainDateISO()),
     String(temporal.Now.zonedDateTimeISO()),
     temporal.Instant.fromEpochMilliseconds(0).toLocaleString(),
+    // A format with no date, a mark and an event's time stamp read the clock too.
+    new Intl.DateTimeFormat().format(),
+    new Intl.DateTimeFormat('en-US', { timeStyle: 'medium' }).formatToParts().map((p) => p.value).join(''),
+    performance.mark('stamp').startTime,
+    new Event('x').timeStamp,
   ];
 }
 

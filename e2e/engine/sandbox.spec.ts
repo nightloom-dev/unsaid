@@ -186,6 +186,10 @@ for (const [timezoneId, locale] of [
         '2026-01-01',
         '2026-01-01T00:00:00+00:00[UTC]',
         '1/1/1970, 12:00:00 AM',
+        '1/1/2026',
+        '12:00:00 AM',
+        0,
+        0,
       ]);
       expect(env).toMatchObject({ timeZone: 'UTC', locale: 'en-US' });
     });
