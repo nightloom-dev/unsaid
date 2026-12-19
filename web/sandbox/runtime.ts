@@ -3,7 +3,10 @@
  * test: it fixes the surroundings (`freeze.ts`), then waits for `register` with the requested exports.
  *
  * Protocol with the frame (`frame.js`), on a private `MessageChannel` whose port is handed over before the module under
- * test is evaluated, so that code cannot reach it (the global `postMessage` is a trap; the frame ignores the global channel):
+ * test is evaluated, so that code cannot reach it (the global `postMessage` is a trap; the frame ignores the global channel).
+ * After that the runtime touches no prototype member or global the code under test could redefine: everything it uses on
+ * the channel (`MessageEvent` data, `postMessage`, the JSON writer, `Object.keys`, ...) is captured here first, so a
+ * patched getter never sees the port and a patched `toJSON` never sees an outcome.
  * - Worker → frame, once: `['ready', JSON of the export names]` after the module evaluated, or `['failed', JSON of an Outcome]`.
  * - frame → Worker: `{ id, name, batch }`; Worker → frame: one `[id, JSON of an Outcome]` per input, in order, so the frame
  *   can time each call. Every outcome is text of at most `OUTCOME_CHARS`; a larger one is sent as `OVERSIZE`.
@@ -27,27 +30,78 @@ export interface CallMessage {
 type Fn = (...args: unknown[]) => unknown;
 const scope = globalThis as unknown as {
   postMessage(message: unknown, transfer: Transferable[]): void;
-  addEventListener(type: string, listener: (event: { error?: unknown; preventDefault(): void }) => void): void;
+  addEventListener(type: string, listener: (event: Event) => void): void;
 };
-const stringify = JSON.stringify;
+
+// Captured before the code under test runs. `uncurry(f)(self, ...args)` is `f.call(self, ...args)` without looking up
+// `call` again; a getter is uncurried from its descriptor.
+const { stringify } = JSON;
+const { keys: keysOf, getOwnPropertyDescriptor: describe } = Object;
+const { isArray } = Array;
+const { apply } = Reflect;
+const toText = String;
+const ErrorClass = Error;
+const uncurry = (fn: unknown) => Function.prototype.call.bind(fn as Fn) as (self: unknown, ...args: unknown[]) => unknown;
+const dataOf = uncurry(describe(MessageEvent.prototype, 'data')?.get);
+const errorOf = uncurry(describe(ErrorEvent.prototype, 'error')?.get);
+const prevent = uncurry(Event.prototype.preventDefault);
 let exports: Record<string, Fn> | null = null;
 
-/** One outcome as text the frame accepts. */
-function pack(outcome: Outcome): string {
+/** The stand-in text, made once now. */
+const OVERSIZE_TEXT = stringify(OVERSIZE);
+/** As deep as the host accepts (`outcome.ts`). */
+const MAX_DEPTH = 128;
+const TOO_LARGE = new ErrorClass('too large or malformed');
+
+/**
+ * A JSON value as text of at most `OUTCOME_CHARS`, or `OVERSIZE_TEXT`. Walks own enumerable properties with the
+ * intrinsics captured above; `stringify` only ever sees a string, number or boolean, so no `toJSON` and no getter of
+ * the code under test runs. Anything that is not plain JSON is malformed (codec values always are plain JSON).
+ */
+function pack(value: unknown): string {
+  let out = '';
+  const put = (text: string) => {
+    out += text;
+    if (out.length > OUTCOME_CHARS) throw TOO_LARGE;
+  };
+  const walk = (item: unknown, depth: number): void => {
+    if (typeof item === 'string') {
+      if (item.length > OUTCOME_CHARS) throw TOO_LARGE;
+      return put(stringify(item));
+    }
+    if (typeof item === 'number' || typeof item === 'boolean') return put(stringify(item));
+    if (item === null) return put('null');
+    if (typeof item !== 'object' || depth >= MAX_DEPTH) throw TOO_LARGE;
+    if (isArray(item)) {
+      put('[');
+      for (let i = 0; i < item.length; i += 1) {
+        if (i > 0) put(',');
+        walk(item[i], depth + 1);
+      }
+      return put(']');
+    }
+    const keys = keysOf(item);
+    put('{');
+    for (let i = 0; i < keys.length; i += 1) {
+      const key = keys[i] as string;
+      put(`${i > 0 ? ',' : ''}${stringify(key)}:`);
+      walk((item as Record<string, unknown>)[key], depth + 1);
+    }
+    put('}');
+  };
   try {
-    const text = stringify(outcome);
-    if (typeof text === 'string' && text.length <= OUTCOME_CHARS) return text;
+    walk(value, 0);
+    return out;
   } catch {
-    // A value JSON cannot hold: the stand-in below.
+    return OVERSIZE_TEXT;
   }
-  return stringify(OVERSIZE);
 }
 
 /** How a thrown value ends a call: `blocked` when it shows a reach for a cut-off API, otherwise `throw`. */
 function thrown(value: unknown): Outcome {
   try {
-    if (value instanceof Error) {
-      const [name, message] = [String(value.name), String(value.message)];
+    if (value instanceof ErrorClass) {
+      const [name, message] = [toText(value.name), toText(value.message)];
       const reason = blockedBy(name, message);
       return reason ? { kind: 'blocked', reason } : { kind: 'throw', name, message };
     }
@@ -61,7 +115,9 @@ async function callOne(fn: Fn, args: Encoded[]): Promise<Outcome> {
   beforeCall(RANDOM_SEED);
   let outcome: Outcome;
   try {
-    outcome = { kind: 'return', value: encode(await fn(...args.map((arg) => decode(arg)))) };
+    const decoded: unknown[] = [];
+    for (let i = 0; i < args.length; i += 1) decoded[i] = decode(args[i] as Encoded);
+    outcome = { kind: 'return', value: encode(await apply(fn, undefined, decoded)) };
   } catch (error) {
     outcome = thrown(error);
   }
@@ -95,19 +151,21 @@ Object.defineProperty(globalThis, 'onmessage', {
 
 // An error that escapes the module's evaluation is its outcome for every call; later stray errors are not the frame's concern.
 scope.addEventListener('error', (event) => {
-  event.preventDefault();
+  prevent(event);
   if (exports !== null) return;
   exports = {};
   const reason = reachedInCall();
-  send(['failed', pack(reason ? { kind: 'blocked', reason } : thrown(event.error))]);
+  send(['failed', pack(reason ? { kind: 'blocked', reason } : thrown(errorOf(event)))]);
 });
-scope.addEventListener('unhandledrejection', (event) => event.preventDefault());
+scope.addEventListener('unhandledrejection', (event) => prevent(event));
 
 port1.onmessage = async (event: MessageEvent<CallMessage>) => {
-  const { id, name, batch } = event.data;
+  // Through the captured getter: a redefined `MessageEvent.prototype.data` would get this event, and its port.
+  const { id, name, batch } = dataOf(event) as CallMessage;
   const fn = exports?.[name];
-  for (const args of batch) {
-    const outcome: Outcome = typeof fn === 'function' ? await callOne(fn, args) : { kind: 'throw', name: 'TypeError', message: `${name} is not a function` };
+  for (let i = 0; i < batch.length; i += 1) {
+    const outcome: Outcome =
+      typeof fn === 'function' ? await callOne(fn, batch[i] as Encoded[]) : { kind: 'throw', name: 'TypeError', message: `${name} is not a function` };
     send([id, pack(outcome)]);
   }
 };
@@ -115,5 +173,5 @@ port1.onmessage = async (event: MessageEvent<CallMessage>) => {
 /** Called by the bundle's entry after the module evaluated, with the requested exports by name. */
 export function register(table: Record<string, unknown>): void {
   exports = table as Record<string, Fn>;
-  send(['ready', stringify(Object.keys(table))]);
+  send(['ready', pack(keysOf(table))]);
 }

@@ -81,6 +81,16 @@ test('forged messages and huge values never reach the host as objects; the page 
   expect(Date.now() - t0).toBeLessThan(20_000);
 });
 
+test('patched prototypes never see the private port or an outcome: data getter, MessagePort postMessage, toJSON', async ({ page }) => {
+  const FORGE = 'src/forge.ts';
+  expect(await start(page, both(files), FORGE, ['patchData', 'patchPost', 'patchToJSON', 'patchHits', 'small'], { callTimeoutMs: 5000 })).toBeNull();
+  for (const name of ['patchData', 'patchPost', 'patchToJSON']) {
+    expect(await call(page, 'old', FORGE, name, [[]])).toStrictEqual([returned('patched')]);
+    expect(await call(page, 'old', FORGE, 'small', [[], []])).toStrictEqual([returned(1), returned(1)]);
+  }
+  expect(await call(page, 'old', FORGE, 'patchHits', [[]])).toStrictEqual([returned(0)]);
+});
+
 test('the frame checks its policy before it runs anything, and refuses one that lets a Worker reach the network', async ({ page }) => {
   const hello = (extra: string) =>
     page.evaluate((extra) => window.engine.frameHello((hash) => window.engine.frameCsp(hash) + extra), extra) as Promise<unknown>;

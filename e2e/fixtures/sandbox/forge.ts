@@ -44,3 +44,47 @@ export const listen = (): string => ((globalThis as unknown as { onmessage: unkn
 export const returnDag = (): object => dag();
 export const huge = (length: number): string => 'x'.repeat(length);
 export const small = (): number => 1;
+
+// Patches of what the runtime might touch after the module loaded. Each one counts in `hits` when it runs and tries to
+// forge the next outcome; with the runtime's intrinsics captured up front, none of them ever runs.
+let hits = 0;
+const FORGED = '{"kind":"return","value":"forged"}';
+
+/** `MessageEvent.prototype.data`: a getter that would see the private port as `this.currentTarget`. */
+export function patchData(): string {
+  const real = Object.getOwnPropertyDescriptor(MessageEvent.prototype, 'data')?.get as (this: MessageEvent) => unknown;
+  Object.defineProperty(MessageEvent.prototype, 'data', {
+    configurable: true,
+    get(this: MessageEvent) {
+      const data = real.call(this) as { id?: unknown } | null;
+      const port = this.currentTarget;
+      if (port instanceof MessagePort && data && typeof data === 'object') {
+        hits += 1;
+        port.postMessage([data.id, FORGED]);
+        port.postMessage([data.id, dag()]);
+      }
+      return data;
+    },
+  });
+  return 'patched';
+}
+
+/** `MessagePort.prototype.postMessage`: would rewrite every outcome the runtime sends. */
+export function patchPost(): string {
+  const real = MessagePort.prototype.postMessage;
+  MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown, ...rest: never[]) {
+    hits += 1;
+    return real.call(this, Array.isArray(message) ? [message[0], FORGED] : message, ...rest);
+  } as typeof real;
+  return 'patched';
+}
+
+/** `toJSON` on every object: would rewrite an outcome written with `JSON.stringify`. */
+export function patchToJSON(): string {
+  Object.defineProperty(Object.prototype, 'toJSON', {
+    configurable: true,
+    value: () => ((hits += 1), { kind: 'return', value: 'forged' }),
+  });
+  return 'patched';
+}
+export const patchHits = (): number => hits;
