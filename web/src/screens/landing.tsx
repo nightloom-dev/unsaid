@@ -4,8 +4,8 @@ import { useContext, useState } from "react";
 import type { FormEvent } from "react";
 import { HeroTracks } from "../styles/tracks.tsx";
 import { formatCount } from "../views/index.ts";
-import type { GalleryTile } from "./pending-types.ts";
-import { parseLink } from "./link.ts";
+import { parsePrUrl } from "../pipeline/index.ts";
+import type { GalleryTile } from "../pipeline/index.ts";
 import { NavContext, RouteLink } from "./route.tsx";
 
 const STEPS = [
@@ -30,7 +30,7 @@ function LinkForm() {
   const [error, setError] = useState(false);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const pr = parseLink(text);
+    const pr = parsePrUrl(text);
     setError(pr === null);
     if (pr) go({ pr, fn: null });
   };
@@ -68,6 +68,7 @@ function LinkForm() {
 
 function Tile({ tile, index }: { tile: GalleryTile; index: number }) {
   const { ref, verdict } = tile;
+  const url = `https://github.com/${ref.owner}/${ref.repo}/pull/${ref.number}`;
   return (
     <li className="tile rise" style={{ animationDelay: `${index * 60}ms` }}>
       <p className="tile-repo mono">
@@ -87,7 +88,7 @@ function Tile({ tile, index }: { tile: GalleryTile; index: number }) {
         <span className="num">{formatCount(verdict.described)}</span> described,{" "}
         <span className={verdict.unsaid > 0 ? "num accent" : "num"}>{formatCount(verdict.unsaid)}</span> unsaid
       </p>
-      <a className="tile-gh" href={tile.url} target="_blank" rel="noreferrer">
+      <a className="tile-gh" href={url} target="_blank" rel="noreferrer">
         On GitHub <ExternalLink size={14} aria-hidden="true" />
         <span className="sr-only"> (opens in a new tab)</span>
       </a>

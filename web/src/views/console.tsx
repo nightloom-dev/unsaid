@@ -1,5 +1,6 @@
-// Console: the visitor types arguments; both versions answer side by side. Calls `probe` from props, which
-// runs the same sandbox as the analysis. No model is involved.
+// Console: the visitor types arguments; both versions answer side by side. The arguments go out through `onValues`
+// into the screen program's $variables; the answer comes back as the result of its `probe` query, which runs the
+// same sandbox as the analysis. No model is involved.
 import type { Encoded } from "@unsaid/codec";
 import type { FunctionPair, Param, ProbeResult, TypeShape } from "@unsaid/core";
 import { Equal, Split, Terminal } from "lucide-react";
@@ -66,22 +67,26 @@ export function useField(name: string) {
 
 export interface ConsoleProps {
   pair: FunctionPair;
-  /** Both versions on these arguments; null when there is nothing to run yet (the `probe` query still empty). */
-  probe: (args: Encoded[]) => Promise<ProbeResult | null>;
   /** Arguments to start from, such as a group's smallest input. Change `key` to load new ones. */
   initial?: Encoded[];
+  /** Readable arguments, a moment after the last change: where the `probe` query reads them. */
+  onValues: (values: Encoded[]) => void;
+  /** The `probe` query's last answer; null while there is none. */
+  result: ProbeResult | null;
+  /** The `probe` query is running. */
+  running: boolean;
+  /** Why the sandbox did not answer. */
+  failed?: string;
   /** The controls, one per parameter: TextInput, NumberInput, DateInput, Toggle, Select, ListInput, JsonInput. */
   children: ReactNode;
 }
 
-type Answer = { state: "idle" } | { state: "running" } | { state: "done"; result: ProbeResult } | { state: "failed"; message: string };
-
-export function Console({ pair, probe, initial, children }: ConsoleProps) {
+export function Console({ pair, initial, onValues, result, running, failed, children }: ConsoleProps) {
   const id = useId();
   const [values, setValues] = useState<Encoded[]>(() => initial ?? pair.params.map((p) => defaultFor(p.shape)));
   const [invalid, setInvalid] = useState<ReadonlySet<number>>(new Set());
-  const [answer, setAnswer] = useState<Answer>({ state: "running" });
-  const latest = useRef(0);
+  const send = useRef(onValues);
+  send.current = onValues;
 
   const set = (index: number, value: Encoded | undefined) => {
     setInvalid((prev) => {
@@ -95,20 +100,10 @@ export function Console({ pair, probe, initial, children }: ConsoleProps) {
 
   useEffect(() => {
     if (invalid.size > 0) return;
-    const call = ++latest.current;
-    const timer = setTimeout(() => {
-      setAnswer({ state: "running" });
-      probe(values).then(
-        (result) => call === latest.current && setAnswer(result ? { state: "done", result } : { state: "idle" }),
-        (cause: unknown) =>
-          call === latest.current &&
-          setAnswer({ state: "failed", message: cause instanceof Error ? cause.message : String(cause) }),
-      );
-    }, 120);
+    const timer = setTimeout(() => send.current(values), 120);
     return () => clearTimeout(timer);
-  }, [values, invalid, probe]);
+  }, [values, invalid]);
 
-  const result = answer.state === "done" ? answer.result : null;
   return (
     <section className="console card" aria-labelledby={`${id}-title`}>
       <header className="console-head">
@@ -120,15 +115,15 @@ export function Console({ pair, probe, initial, children }: ConsoleProps) {
         <div className="console-controls">{children}</div>
       </ConsoleContext>
       <div className="console-out" aria-live="polite">
-        <p className={result && !result.same ? "console-status accent" : "console-status"}>
-          {answer.state === "failed" ? (
-            `The sandbox did not answer: ${answer.message}`
+        <p className={result && !result.same && !running ? "console-status accent" : "console-status"}>
+          {failed ? (
+            `The sandbox did not answer: ${failed}`
           ) : invalid.size > 0 ? (
             "Waiting for a value that can be read."
-          ) : answer.state === "idle" ? (
-            "Set a value to run both versions."
-          ) : !result ? (
+          ) : running ? (
             "Running both versions…"
+          ) : !result ? (
+            "Set a value to run both versions."
           ) : result.same ? (
             <>
               <Equal size={16} aria-hidden="true" /> Both versions give the same answer.

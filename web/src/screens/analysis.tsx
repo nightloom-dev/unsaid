@@ -86,19 +86,32 @@ const pick = (functions: FunctionState[], fn: string | null) =>
   functions.find((f) => (f.report?.groups.length ?? 0) > 0) ??
   functions[0];
 
+const FRESH: AnalysisState = { stage: "fetch", functions: [], flagged: null };
+
 export function AnalysisPage({ pr, fn, start }: { pr: PrRef; fn: string | null; start: Start }) {
   const [attempt, setAttempt] = useState(0);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
-  const [state, setState] = useState<AnalysisState>({ stage: "fetch", functions: [], flagged: null });
+  const [state, setState] = useState<AnalysisState>(FRESH);
 
-  // The page is keyed by the PR, so `pr` never changes here; a retry bumps `attempt`.
+  // The page is keyed by the PR, so `pr` never changes here; a retry bumps `attempt`. Starting may wait for a gallery file.
   useEffect(() => {
-    const run = start(pr);
-    setAnalysis(run);
-    const stop = run.subscribe(setState);
+    let gone = false;
+    let run: Analysis | null = null;
+    let stop = () => {};
+    start(pr).then(
+      (started) => {
+        if (gone) return started.cancel();
+        run = started;
+        setAnalysis(started);
+        stop = started.subscribe(setState);
+      },
+      (error: unknown) =>
+        !gone && setState({ ...FRESH, stage: "failed", error: { message: error instanceof Error ? error.message : String(error) } }),
+    );
     return () => {
+      gone = true;
       stop();
-      run.cancel();
+      run?.cancel();
     };
   }, [start, attempt]);
 
@@ -111,7 +124,10 @@ export function AnalysisPage({ pr, fn, start }: { pr: PrRef; fn: string | null; 
       </RouteLink>
       <PrHeader pr={pr} snapshot={state.snapshot} stopped={state.error !== undefined} />
       {state.error ? (
-        <Stopped error={state.error} retry={() => setAttempt((a) => a + 1)} />
+        <Stopped error={state.error} retry={() => {
+            setState(FRESH);
+            setAttempt((a) => a + 1);
+          }} />
       ) : state.verdict ? (
         state.functions.length > 0 && <VerdictLine verdict={state.verdict} />
       ) : (
@@ -122,7 +138,14 @@ export function AnalysisPage({ pr, fn, start }: { pr: PrRef; fn: string | null; 
       {selected && analysis && (
         <div className="analysis-body">
           <FunctionList pr={pr} functions={state.functions} selected={selected} />
-          <FunctionView key={selected.pair.id} fn={selected} snapshot={state.snapshot} tools={analysis.tools} flagged={state.flagged} />
+          <FunctionView
+            key={selected.pair.id}
+            fn={selected}
+            snapshot={state.snapshot}
+            tools={analysis.tools}
+            flagged={state.flagged}
+            dismissFlag={analysis.dismissFlag}
+          />
         </div>
       )}
     </div>

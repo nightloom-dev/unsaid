@@ -1,6 +1,4 @@
 // The view library: one React component per view of packages/screen. Values are printed with codec `show`.
-import type { ViewName } from "@unsaid/screen";
-import type { ReactNode } from "react";
 import { Calendar } from "./calendar.tsx";
 import { CellGrid } from "./cell-grid.tsx";
 import { Console } from "./console.tsx";
@@ -45,24 +43,5 @@ export type { Verdict } from "./group-card.tsx";
 export { itemsOf } from "./two-lists.tsx";
 export { callText, formatCount, OutcomeView, SideLabel } from "./value.tsx";
 
-/** View name → component, for the OpenUI renderer's library. Names match the view specs of packages/screen. */
-export const views = {
-  FunctionScreen,
-  GroupCard,
-  BeforeAfterTable,
-  Calendar,
-  TwoLists,
-  StringDiff,
-  CellGrid,
-  Tree,
-  ValueDiff,
-  Console,
-  TextInput,
-  NumberInput,
-  DateInput,
-  Toggle,
-  Select,
-  ListInput,
-  JsonInput,
-  Note,
-} satisfies Record<ViewName, (props: never) => ReactNode>;
+export { library, ScreenContext } from "./library.tsx";
+export type { ScreenData } from "./library.tsx";

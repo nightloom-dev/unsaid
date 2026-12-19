@@ -1,79 +1,42 @@
-// One function's screen, rendered directly for now with the rules of packages/screen `defaultScreen`: a view per
-// group from the kind of change and the returned values, a control per parameter kind, and the flag sheet.
-// The OpenUI Renderer over `fn.screen.text` takes this over once the views are wrapped for it.
-import { isTagged } from "@unsaid/codec";
+// One function's screen: its OpenUI Lang program, rendered by react-lang's Renderer with our library, the pipeline's
+// tools as the toolProvider. A program that fails lint or the Renderer's own parse gives way to `defaultScreen`, shown
+// through the same Renderer. Before a program exists (the run, or a function that cannot run) the view shows the
+// function's state directly.
+import { Renderer } from "@openuidev/react-lang";
+import type { OpenUIError } from "@openuidev/react-lang";
 import type { Encoded } from "@unsaid/codec";
-import type { Group, Param, PrSnapshot } from "@unsaid/core";
-import { isProbeResult } from "@unsaid/screen";
+import type { PrSnapshot } from "@unsaid/core";
+import { defaultScreen, lint } from "@unsaid/screen";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { functionBrief } from "../pipeline/index.ts";
 import type { FunctionState, Tools } from "../pipeline/index.ts";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
-import {
-  BeforeAfterTable,
-  Calendar,
-  CellGrid,
-  Console,
-  DateInput,
-  FunctionScreen,
-  GroupCard,
-  JsonInput,
-  ListInput,
-  NumberInput,
-  Select,
-  StringDiff,
-  TextInput,
-  Toggle,
-  Tree,
-  TwoLists,
-  ValueDiff,
-} from "../views/index.ts";
+import { FunctionScreen, library, ScreenContext } from "../views/index.ts";
+import type { ScreenData } from "../views/index.ts";
 import { FlagSheet } from "./flag-sheet.tsx";
 
-/** Calls a tool the way a screen program does; a missing tool answers like one still loading. */
-const call = (tools: Tools, name: string, args: Record<string, unknown>) => tools[name]?.(args) ?? Promise.resolve({});
-
-const isPlainObject = (v: Encoded) => typeof v === "object" && v !== null && !Array.isArray(v) && !isTagged(v);
-
-/** The view for a group, by the same rules and in the same order as `defaultScreen`. */
-function viewOf(group: Group, timeZone: string | undefined): { view: ReactNode; table: boolean } {
-  const values = [group.minimal.old, group.minimal.new].flatMap((o) => (o.kind === "return" ? [o.value] : []));
-  const table = { view: <BeforeAfterTable group={group} />, table: true };
-  const other = (view: ReactNode) => ({ view, table: false });
-  if (values.some((v) => isTagged(v) && v.$ === "date")) return other(<Calendar group={group} timeZone={timeZone} />);
-  if (group.kind === "order-changed") return other(<TwoLists group={group} />);
-  if (group.kind === "number-changed") return table;
-  if (values.some((v) => Array.isArray(v) && v.every((item) => typeof item === "string"))) return other(<CellGrid group={group} />);
-  if (values.some((v) => typeof v === "string")) return other(<StringDiff group={group} />);
-  if (values.some(isPlainObject)) return other(<Tree group={group} />);
-  if (values.length > 0 && values.every((v) => typeof v === "number" || typeof v === "boolean")) return table;
-  return other(<ValueDiff group={group} />);
+interface Program {
+  text: string;
+  streaming: boolean;
+  source: "model" | "default";
 }
 
-function Control({ param }: { param: Param }) {
-  const shape = param.shape;
-  const literal = (s: Param["shape"]) => ["literal", "null", "undefined", "boolean", "enum"].includes(s.kind);
-  switch (shape.kind) {
-    case "string":
-      return <TextInput param={param.name} />;
-    case "number":
-      return <NumberInput param={param.name} />;
-    case "boolean":
-      return <Toggle param={param.name} />;
-    case "date":
-      return <DateInput param={param.name} />;
-    case "enum":
-    case "literal":
-      return <Select param={param.name} />;
-    case "union":
-      return shape.options.every(literal) ? <Select param={param.name} /> : <JsonInput param={param.name} />;
-    case "bytes":
-      return <ListInput param={param.name} />;
-    case "array":
-    case "set":
-      return ["string", "number"].includes(shape.element.kind) ? <ListInput param={param.name} /> : <JsonInput param={param.name} />;
-    default:
-      return <JsonInput param={param.name} />;
+/** The model's program while it passes lint (the streaming lint while it streams), else the default for every group. */
+function programOf(fn: FunctionState, broken: boolean): Program {
+  const groups = fn.report?.groups ?? [];
+  const screen = fn.screen;
+  if (screen?.source === "model" && !broken) {
+    const known = { functionId: fn.pair.id, groupIds: groups.map((g) => g.id), params: fn.pair.params.map((p) => p.name) };
+    if (lint(screen.text, known, { partial: screen.streaming }).ok) return { ...screen, source: "model" };
   }
+  return { text: defaultScreen(functionBrief(fn.pair), groups), streaming: false, source: "default" };
+}
+
+/** The probe tool's failure as an answer, so the console can say it and the Renderer hides nothing. */
+function withProbeFailures(tools: Tools): Tools {
+  const probe = tools["probe"];
+  if (!probe) return tools;
+  const failed = (cause: unknown) => ({ failed: cause instanceof Error ? cause.message : String(cause) });
+  return { ...tools, probe: (args) => probe(args).catch(failed) };
 }
 
 interface FunctionViewProps {
@@ -82,82 +45,70 @@ interface FunctionViewProps {
   tools: Tools;
   /** The group whose flag sheet the `flag` tool opened (`AnalysisState.flagged`). */
   flagged: string | null;
+  dismissFlag: () => void;
 }
 
-export function FunctionView({ fn, snapshot, tools, flagged }: FunctionViewProps) {
+export function FunctionView({ fn, snapshot, tools, flagged, dismissFlag }: FunctionViewProps) {
   const { pair, report } = fn;
   const groups = report?.groups ?? [];
-  const [load, setLoad] = useState<{ args: Encoded[] | undefined; n: number }>({ args: undefined, n: 0 });
-  const [sheet, setSheet] = useState<string | null>(null);
-  const consoleBox = useRef<HTMLDivElement>(null);
-  const probe = useCallback(
-    (args: Encoded[]) => call(tools, "probe", { fn: pair.id, args }).then((r) => (isProbeResult(r) ? r : null)),
-    [tools, pair.id],
-  );
+  const [load, setLoad] = useState<ScreenData["load"]>({ args: undefined, n: 0 });
+  const [broken, setBroken] = useState(false);
+  const [hasRoot, setHasRoot] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const provider = useMemo(() => withProbeFailures(tools), [tools]);
+  const program = useMemo(() => programOf(fn, broken), [fn, broken]);
 
-  // A flag from a screen program opens the sheet too. Closing is local until the pipeline can clear `flagged`.
-  useEffect(() => setSheet(flagged), [flagged]);
-  const open: Group | undefined = groups.find((g) => g.id === sheet);
-
+  // "Load this input": the console takes the arguments; bring it into view with its first field focused.
   useEffect(() => {
     if (load.n === 0) return;
-    consoleBox.current?.scrollIntoView({ block: "start" });
-    consoleBox.current?.querySelector<HTMLElement>("input, textarea, select")?.focus({ preventScroll: true });
+    const target = box.current?.querySelector(".console-box");
+    target?.scrollIntoView({ block: "start" });
+    target?.querySelector<HTMLElement>("input, textarea, select")?.focus({ preventScroll: true });
   }, [load.n]);
 
-  const runnable = report?.status === "ran" && pair.params.length > 0;
+  // A model program the Renderer cannot parse or render gives way to the default screen. Query failures are no reason.
+  const onError = (errors: OpenUIError[]) => {
+    if (program.source === "model" && errors.some((e) => e.severity !== "warning" && (e.source === "parser" || e.source === "runtime"))) {
+      setBroken(true);
+    }
+  };
+
+  const open = groups.find((g) => g.id === flagged);
+  const ran = report?.status === "ran" && fn.screen !== null;
+  const shell = <FunctionScreen pair={pair} report={report} progress={fn.progress} resolved={fn.resolved} />;
+  // The console starts from the first group's smallest input, until the user loads another.
+  const start = load.n === 0 ? { args: groups[0]?.minimal.args, n: 0 } : load;
+  const screen: ScreenData | null = ran
+    ? { pair, report, progress: fn.progress, resolved: fn.resolved, load: start, setLoad: (args: Encoded[]) => setLoad((prev) => ({ args, n: prev.n + 1 })) }
+    : null;
   return (
     <>
-      <FunctionScreen pair={pair} report={report} progress={fn.progress} resolved={fn.resolved}>
-        {groups.length > 0 && (
-          <div className="groups">
-            {groups.map((group) => {
-              const { view, table } = viewOf(group, report?.env?.timeZone);
-              const label = fn.labels.find((l) => l.groupId === group.id);
-              return (
-                <GroupCard
-                  key={group.id}
-                  group={{ ...group, ...(label ? { label } : {}), intended: fn.intended.includes(group.id) }}
-                  view={view}
-                  inputsRun={report?.inputsRun}
-                  load={runnable ? (args) => setLoad((prev) => ({ args, n: prev.n + 1 })) : undefined}
-                  intend={() => void call(tools, "mark_intended", { group: group.id })}
-                  flag={() => {
-                    setSheet(group.id);
-                    void call(tools, "flag", { group: group.id });
-                  }}
-                >
-                  {!table && group.examples.length > 1 && (
-                    <details className="more">
-                      <summary>All examples ({group.examples.length})</summary>
-                      <BeforeAfterTable group={group} />
-                    </details>
-                  )}
-                </GroupCard>
-              );
-            })}
-          </div>
-        )}
-        {runnable && (
-          <div ref={consoleBox} className="console-box">
-            <Console key={load.n} pair={pair} probe={probe} initial={load.n === 0 ? groups[0]?.minimal.args : load.args}>
-              {pair.params.map((param) => (
-                <Control key={param.name} param={param} />
-              ))}
-            </Console>
-          </div>
-        )}
-      </FunctionScreen>
+      {!screen ? (
+        shell
+      ) : (
+        <div ref={box} className="fn-program" data-source={program.source}>
+          {/* Until the program's root statement arrives, the function's own state holds its place. */}
+          {!hasRoot && shell}
+          <ScreenContext value={screen}>
+            <Renderer.Root
+              key={program.source}
+              response={program.text}
+              library={library}
+              isStreaming={program.streaming}
+              toolProvider={provider}
+              onError={onError}
+              onParseResult={(result) => setHasRoot(result?.root != null)}
+            >
+              {/* Content keeps every view mounted and fully visible while a console query runs. */}
+              <Renderer.Content style={{ opacity: 1 }} />
+            </Renderer.Root>
+          </ScreenContext>
+        </div>
+      )}
       {open && report && (
         <FlagSheet
-          input={{
-            prUrl: snapshot?.url ?? "",
-            pair,
-            group: open,
-            inputsRun: report.inputsRun,
-            label: fn.labels.find((l) => l.groupId === open.id),
-          }}
-          onClose={() => setSheet(null)}
+          input={{ prUrl: snapshot?.url ?? "", pair, group: open, inputsRun: report.inputsRun, label: fn.labels.find((l) => l.groupId === open.id) }}
+          onClose={dismissFlag}
         />
       )}
     </>

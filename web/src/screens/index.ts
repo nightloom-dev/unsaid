@@ -6,4 +6,3 @@ import "./sheet.css";
 
 export { App } from "./app.tsx";
 export type { AppProps, Start } from "./app.tsx";
-export type { GalleryTile } from "./pending-types.ts";

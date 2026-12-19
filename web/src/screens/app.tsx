@@ -1,17 +1,16 @@
 // The app shell: header, routing between the landing and an analysis, footer.
 import type { PrRef } from "@unsaid/core";
 import { useEffect, useRef, useState } from "react";
-import type { Analysis } from "../pipeline/index.ts";
+import type { Analysis, GalleryTile } from "../pipeline/index.ts";
 import { ForkGlyph } from "../styles/tracks.tsx";
 import { AnalysisPage } from "./analysis.tsx";
 import { Landing } from "./landing.tsx";
-import type { GalleryTile } from "./pending-types.ts";
 import { readRoute } from "./link.ts";
 import type { Route } from "./link.ts";
 import { NavContext, RouteLink, hrefOf } from "./route.tsx";
 
-/** The pipeline's `start` with its mode chosen: live, or the gallery file of an example. */
-export type Start = (ref: PrRef) => Analysis;
+/** The pipeline's `start` with its mode chosen: live, or the gallery file of an example, which is loaded first. */
+export type Start = (ref: PrRef) => Promise<Analysis>;
 
 export interface AppProps {
   start: Start;

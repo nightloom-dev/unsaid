@@ -6,6 +6,7 @@
     "types": ["vite/client"]
   },
   "include": ["src"],
-  // Unit tests and their fixtures run in Node: the root tsconfig.json checks them.
-  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/fixtures"]
+  // *.test.ts files and their fixtures run in Node: the root tsconfig.json checks them. *.test.tsx files render
+  // React in a DOM (happy-dom) and are checked here.
+  "exclude": ["src/**/*.test.ts", "src/**/fixtures"]
 }

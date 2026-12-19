@@ -4,10 +4,10 @@ import { decode, encode } from "@unsaid/codec";
 import type { Encoded } from "@unsaid/codec";
 import { sameOutcome } from "@unsaid/core";
 import type { Outcome, ProbeResult } from "@unsaid/core";
-import { groupMutationArgsSchema, probeArgsSchema } from "@unsaid/screen";
+import { groupArgsSchema, groupMutationArgsSchema, probeArgsSchema } from "@unsaid/screen";
 import { mount } from "../src/main.tsx";
 import { verdictOf } from "../src/pipeline/index.ts";
-import type { AnalysisState, Start } from "../src/main.tsx";
+import type { AnalysisState, GalleryTile, Start } from "../src/main.tsx";
 import { examples } from "./examples.ts";
 import { states } from "./states.ts";
 
@@ -107,14 +107,15 @@ function frames(final: AnalysisState): AnalysisState[] {
     { ...first, stage: "plan", snapshot, functions: bare },
     { ...first, stage: "run", snapshot, functions: running(0.35) },
     { ...first, stage: "run", snapshot, functions: running(0.8) },
-    { ...first, stage: "label", snapshot, functions: final.functions.map((f) => ({ ...f, labels: [] })) },
+    // As in the pipeline, a screen comes after the labels.
+    { ...first, stage: "label", snapshot, functions: final.functions.map((f) => ({ ...f, labels: [], screen: null })) },
     withVerdict(final),
   ];
 }
 
 const ALL = new Map<string, AnalysisState>([...examples, ...states].map(({ key, state }) => [key, state]));
 
-const start: Start = (ref) => {
+const start: Start = async (ref) => {
   const key = `${ref.owner}/${ref.repo}/${ref.number}`;
   const final: AnalysisState = ALL.get(key) ?? { stage: "failed", functions: [], flagged: null, error: { message: `The preview has no fixture for ${key}.` } };
   let current: AnalysisState = { stage: "fetch", functions: [], flagged: null };
@@ -131,6 +132,15 @@ const start: Start = (ref) => {
       return () => listeners.delete(fn);
     },
     tools: {
+      group: async (args) => {
+        const { id } = groupArgsSchema.parse(args);
+        for (const f of current.functions) {
+          const group = f.report?.groups.find((g) => g.id === id);
+          const label = f.labels.find((l) => l.groupId === id);
+          if (group) return { ...group, intended: f.intended.includes(id), ...(label ? { label } : {}) };
+        }
+        return {};
+      },
       probe: async (args) => {
         const { fn, args: values } = probeArgsSchema.parse(args);
         return probe(fn, values);
@@ -156,11 +166,13 @@ const start: Start = (ref) => {
   };
 };
 
-const gallery = examples.map(({ state, fn }) => {
+const gallery: GalleryTile[] = examples.map(({ state, fn, key }) => {
   const done = withVerdict(state);
   const snap = done.snapshot;
   if (!snap || !done.verdict) throw new Error("an example needs a snapshot and a verdict");
-  return { ref: snap.ref, url: snap.url, title: snap.title, author: snap.author, fn, verdict: done.verdict };
+  const { changes, described, unsaid } = done.verdict;
+  const slug = key.replaceAll(/[^a-z0-9]+/gi, "-").toLowerCase();
+  return { slug, ref: snap.ref, title: snap.title, author: snap.author, fn, verdict: { changes, described, unsaid } };
 });
 
 const root = document.getElementById("root");
