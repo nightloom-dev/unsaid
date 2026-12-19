@@ -36,6 +36,8 @@ export interface Analysis {
   subscribe(listener: (state: AnalysisState) => void): () => void;
   /** The Renderer's toolProvider. */
   tools: Tools;
+  /** Closes the flag sheet the `flag` tool opened (`flagged` back to null). */
+  dismissFlag(): void;
   /** The step answers this analysis used, by step key: the `steps` of a gallery file. */
   recording(): Record<string, unknown>;
   /** Stops the analysis and releases the sandbox. */
@@ -83,6 +85,7 @@ export function createPipeline<B extends Built>(adapters: Adapters<B>): (ref: Pr
         return () => listeners.delete(listener);
       },
       tools: toolsFor(() => state, dispatch, executors),
+      dismissFlag: () => dispatch({ type: 'flag', groupId: null }),
       recording: () => steps.kept(),
       cancel() {
         abort.abort();

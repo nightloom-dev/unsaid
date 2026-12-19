@@ -2,13 +2,14 @@
 import {
   errorBodySchema,
   galleryFileSchema,
+  galleryIndexSchema,
   labelsResponseSchema,
   planResponseSchema,
   screenEventSchema,
   stepAnswerSchemas,
   stepKey,
 } from '@unsaid/api';
-import type { ErrorCode, GalleryFile, ScreenEvent, Step, StepAnswer, StepRequests } from '@unsaid/api';
+import type { ErrorCode, GalleryFile, GalleryTile, ScreenEvent, Step, StepAnswer, StepRequests } from '@unsaid/api';
 
 /** A step the server refused or could not answer. The analysis goes on without it. */
 export class StepError extends Error {
@@ -111,4 +112,15 @@ export async function loadGallery(slug: string, fetcher: typeof fetch = fetch): 
   const response = await fetcher(`/gallery/${encodeURIComponent(slug)}.json`);
   if (!response.ok) throw new Error(`The gallery file ${slug} answered ${response.status}`);
   return galleryFileSchema.parse(await response.json());
+}
+
+/**
+ * `web/public/gallery/_index.json`, checked: the landing's tiles. No file is an empty gallery, never an error; a dev
+ * server answers a missing file with its HTML page, which is no index either.
+ */
+export async function loadGalleryIndex(fetcher: typeof fetch = fetch): Promise<GalleryTile[]> {
+  const response = await fetcher('/gallery/_index.json').catch(() => null);
+  const json: unknown = response?.ok ? await response.json().catch(() => null) : null;
+  if (json === null) return [];
+  return galleryIndexSchema.parse(json);
 }

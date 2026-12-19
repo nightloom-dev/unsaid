@@ -163,6 +163,8 @@ describe('tools', () => {
     expect(await analysis.tools.group?.({ id: group.id })).toMatchObject({ intended: true });
     await analysis.tools.flag?.({ group: group.id });
     expect(latest.flagged).toBe(group.id);
+    analysis.dismissFlag();
+    expect(latest.flagged).toBeNull();
 
     const fn = group.functionId;
     expect(await analysis.tools.probe?.({ fn, args: [null] })).toEqual({});

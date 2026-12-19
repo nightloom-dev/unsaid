@@ -8,5 +8,9 @@ export { PR_LIMITS } from './analyse.ts';
 export type { Analysis, Mode } from './analyse.ts';
 export { verdictOf } from './state.ts';
 export type { AnalysisState, FunctionState, Screen, Stage, Verdict } from './state.ts';
-export { loadGallery } from './steps.ts';
+export { loadGallery, loadGalleryIndex } from './steps.ts';
+export { functionBrief } from './briefs.ts';
+// The one pull request link parser, for the screens, which reach the GitHub module only through here.
+export { parsePrUrl } from '../github/index.ts';
 export type { Tools } from './tools.ts';
+export type { GalleryTile } from '@unsaid/api';

@@ -150,6 +150,7 @@ const start: Start = (ref) => {
         return {};
       },
     },
+    dismissFlag: () => emit({ ...current, flagged: null }),
     recording: () => ({}),
     cancel: () => timers.forEach(clearTimeout),
   };

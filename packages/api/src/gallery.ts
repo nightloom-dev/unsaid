@@ -67,12 +67,14 @@ const prSnapshotSchema: z.ZodType<PrSnapshot> = z.strictObject({
   ),
 });
 
+const slugSchema = z.string().regex(/^[a-z0-9-]{1,60}$/);
+
 /**
  * `web/public/gallery/<slug>.json`: one hero pull request with pinned SHAs and the recorded model steps.
  * `steps` maps a `stepKey` to that step's `StepAnswer`; the pipeline validates an entry with `stepAnswerSchemas` when it reads it.
  */
 export const galleryFileSchema = z.strictObject({
-  slug: z.string().regex(/^[a-z0-9-]{1,60}$/),
+  slug: slugSchema,
   snapshot: prSnapshotSchema,
   recordedAt: z.iso.datetime(),
   /** The model id that answered the recorded steps. */
@@ -82,3 +84,20 @@ export const galleryFileSchema = z.strictObject({
   steps: z.record(z.string().regex(/^[0-9a-f]{64}$/), z.json()),
 });
 export type GalleryFile = z.infer<typeof galleryFileSchema>;
+
+const count = z.int().nonnegative();
+
+/** One landing tile: a gallery hero and the verdict of the run it was recorded from (the page runs it again live). */
+export const galleryTileSchema = z.strictObject({
+  slug: slugSchema,
+  ref: prRefSchema,
+  title: z.string(),
+  author: z.string(),
+  /** The function the tile leads with. */
+  fn: z.string().min(1),
+  verdict: z.strictObject({ changes: count, described: count, unsaid: count }),
+});
+export type GalleryTile = z.infer<typeof galleryTileSchema>;
+
+/** `web/public/gallery/_index.json` (no slug has an underscore): the tiles in gallery order, written by `scripts/record-gallery`. */
+export const galleryIndexSchema = z.array(galleryTileSchema);
