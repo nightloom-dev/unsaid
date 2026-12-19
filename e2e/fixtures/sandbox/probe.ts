@@ -15,6 +15,26 @@ export const fetchAround: Fn = async (url) => {
   const proto = Object.getPrototypeOf(Object.getPrototypeOf(globalThis)) as { fetch: typeof fetch };
   return (await proto.fetch.call(globalThis, url)).status;
 };
+/** A Worker started by the code under test runs without the runtime and its traps: only the frame's policy holds it. */
+export const nested: Fn = (url) =>
+  new Promise((resolve) => {
+    const code = `onmessage = async ({ data: url }) => {
+      const open = (make) => new Promise((done) => {
+        try { const s = make(); s.onopen = () => (s.close(), done('reached')); s.onerror = () => done('cut'); } catch { done('cut'); }
+      });
+      const out = {};
+      out.fetch = await fetch(url).then(() => 'reached', () => 'cut');
+      try { const r = new XMLHttpRequest(); r.open('GET', url, false); r.send(); out.xhr = r.status ? 'reached' : 'cut'; } catch { out.xhr = 'cut'; }
+      try { importScripts(url); out.importScripts = 'reached'; } catch { out.importScripts = 'cut'; }
+      out.webSocket = await open(() => new WebSocket(url.replace(/^http/, 'ws')));
+      out.eventSource = await open(() => new EventSource(url));
+      postMessage(out);
+    };`;
+    const worker = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+    worker.onmessage = (e) => (worker.terminate(), resolve(e.data));
+    worker.onerror = (e) => (e.preventDefault(), resolve('the nested Worker did not start'));
+    worker.postMessage(url);
+  });
 export const xhr: Fn = (url) => {
   const request = new XMLHttpRequest();
   request.open('GET', url, false);

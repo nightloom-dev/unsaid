@@ -29,7 +29,7 @@ test('values cross as codec values, errors and thrown values are outcomes', asyn
 
 test('the sandbox has no network: every API is cut off and nothing reaches the server (AC-09)', async ({ page, context }) => {
   const hits: string[] = [];
-  await context.route('**/probe/**', (route) => (hits.push(route.request().url()), route.fulfill({ status: 200, body: 'probe', headers: { 'access-control-allow-origin': '*' } })));
+  await context.route('**/probe/**', (route) => (hits.push(route.request().url()), route.fulfill({ status: 200, body: '/* probe */', headers: { 'access-control-allow-origin': '*' } })));
   const sockets: string[] = [];
   page.on('websocket', (ws) => sockets.push(ws.url()));
 
@@ -41,7 +41,9 @@ test('the sandbox has no network: every API is cut off and nothing reaches the s
   expect([control, hits.length]).toStrictEqual([200, 1]);
   hits.length = 0;
 
-  const names = ['fetchUrl', 'fetchCaught', 'fetchAround', 'xhr', 'webSocket', 'eventSource', 'scripts', 'dynamicImport'];
+  // fetchAround (a prototype method) and nested (a Worker the code starts, which has no traps) go around the traps:
+  // for them only the frame's policy stands between the code and the route.
+  const names = ['fetchUrl', 'fetchCaught', 'fetchAround', 'nested', 'xhr', 'webSocket', 'eventSource', 'scripts', 'dynamicImport'];
   expect(await start(page, both(files), PROBE, names, { callTimeoutMs: 3000 })).toBeNull();
   const url = new URL('/probe/x.js', page.url()).href;
   const outcomes = await Promise.all(names.map((name) => call(page, 'old', PROBE, name, [[url]])));
@@ -49,6 +51,7 @@ test('the sandbox has no network: every API is cut off and nothing reaches the s
     blocked('network', 'fetch'),
     blocked('network', 'fetch'),
     blocked('network', 'fetch'),
+    returned({ fetch: 'cut', xhr: 'cut', importScripts: 'cut', webSocket: 'cut', eventSource: 'cut' }),
     blocked('network', 'XMLHttpRequest'),
     blocked('network', 'WebSocket'),
     blocked('network', 'EventSource'),
