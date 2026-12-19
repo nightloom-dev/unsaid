@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loadSnapshot, parsePrUrl, reader } from './index.ts';
+import { FILE_LIMITS, loadSnapshot, parsePrUrl, reader } from './index.ts';
 
 const BASE = 'b'.repeat(40);
 const HEAD = 'c'.repeat(40);
@@ -138,6 +138,24 @@ describe('reader', () => {
     expect(await read('new', 'a.ts')).toBe('raw');
     await expect(read('new', 'down.ts')).rejects.toThrow(`could not load https://raw.githubusercontent.com/o/r/${HEAD}/down.ts`);
     onlyAllowed(log);
+  });
+
+  it('moves on from a host that does not answer in time, and keeps at most FILE_LIMITS.parallel requests in flight', async () => {
+    let open = 0;
+    let most = 0;
+    const fetchFn = ((input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('jsdelivr') && url.endsWith('hangs.ts')) {
+        return new Promise((_, fail) => init?.signal?.addEventListener('abort', () => fail(init.signal?.reason)));
+      }
+      most = Math.max(most, (open += 1));
+      return new Promise((done) => setTimeout(() => done(new Response(url)), 2)).finally(() => (open -= 1));
+    }) as typeof fetch;
+    const read = reader(snapshot, { fetch: fetchFn, fileTimeoutMs: 20 });
+    expect(await read('new', 'hangs.ts')).toBe(`https://raw.githubusercontent.com/o/r/${HEAD}/hangs.ts`);
+    const texts = await Promise.all(Array.from({ length: 40 }, (_, i) => read('old', `f${i}.ts`)));
+    expect(texts.every((text) => text?.includes('jsdelivr'))).toBe(true);
+    expect(most).toBe(FILE_LIMITS.parallel);
   });
 
   it('refuses a snapshot whose SHA is not a full one', async () => {

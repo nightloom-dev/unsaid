@@ -8,7 +8,7 @@
 
 | Module | Names |
 |---|---|
-| `github` | `parsePrUrl(text): PrRef \| null` · `loadSnapshot(ref, options?): Promise<PrSnapshot>` · `reader(snapshot, options?): FileReader` · `GithubOptions { fetch?, api?, proxy?, fileHosts? }` |
+| `github` | `parsePrUrl(text): PrRef \| null` · `loadSnapshot(ref, options?): Promise<PrSnapshot>` · `reader(snapshot, options?): FileReader` · `GithubOptions { fetch?, api?, proxy?, fileHosts?, fileTimeoutMs? }` · `FILE_LIMITS { parallel: 12, timeoutMs: 8000 }` |
 | `bundle` | `build(side, snapshot, path, exportNames, read, options?): Promise<Built \| { cannotRun }>` · `Built { side, path, code, exports, resolved: { pkg, version }[], bytes }` · `BuildOptions { npmImports? = true, fetchText? }` · `LIMITS { files: 60, bytes: 2 MB }` |
 | `sandbox` | `createExecutor(old: Built, next: Built, pairs: FunctionPair[], { callTimeoutMs }): Promise<Executor>` · `frameCsp(hash)` |
 
@@ -17,7 +17,7 @@
 - `parsePrUrl` takes `https://github.com/o/r/pull/12`, with or without the scheme, `www.`, `/files`, `/commits`, `/checks`, a query or a hash. Anything else is `null`, and so is an owner or repo of `.` or `..`.
 - Owner and repo are checked again and URL-encoded before any request; every SHA (base, head, merge base, and the snapshot's in `reader`) must be 40 lowercase hex characters before it goes into a URL.
 - `loadSnapshot` sends exactly two GET requests to `api.github.com`: `pulls/{n}`, then `compare/{base.sha}...{head.sha}`. `oldSha` is the compare's `merge_base_commit`, `newSha` is `head.sha`; commits and files come from the compare. On 403, 429 or a network failure each request is sent once more to the same-origin proxy of stream C, `/api/github/pulls/o/r/n` and `/api/github/compare/o/r/base...head`. A 404 says "no public pull request". No token, no other method (INV-6).
-- `reader` reads `cdn.jsdelivr.net/gh/o/r@sha/path`, then `raw.githubusercontent.com/o/r/sha/path`. A 404 from a host is `null` (no such file); any other failure tries the next host; when all fail the promise rejects naming the last URL. Answers are cached per side and path.
+- `reader` reads `cdn.jsdelivr.net/gh/o/r@sha/path`, then `raw.githubusercontent.com/o/r/sha/path`. A 404 from a host is `null` (no such file); any other failure, or no whole answer within 8 s, tries the next host; when all fail the promise rejects naming the last URL, so a read never hangs. At most 12 file requests are in flight (`FILE_LIMITS`); the others wait, and their 8 s start when they are sent. Answers are cached per side and path.
 
 ## bundle
 

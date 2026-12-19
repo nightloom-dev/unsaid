@@ -15,7 +15,12 @@ export interface GithubOptions {
   proxy?: string;
   /** File URL builders, tried in order. */
   fileHosts?: ((ref: PrRef, sha: string, path: string) => string)[];
+  /** How long one host may take for one file before the next host is tried. */
+  fileTimeoutMs?: number;
 }
+
+/** Most file requests in flight at once (a pull request can ask for hundreds), and the time one host gets per file. */
+export const FILE_LIMITS = { parallel: 12, timeoutMs: 8000 };
 
 const API = 'https://api.github.com';
 const PROXY = '/api/github';
@@ -107,22 +112,38 @@ export async function loadSnapshot(ref: PrRef, options: GithubOptions = {}): Pro
 
 /**
  * Reads a file at the side's commit: jsDelivr, then raw.githubusercontent.com. A 404 from a host means "no such file"
- * (`null`); any other failure moves on to the next host; when every host failed the promise rejects naming the last URL.
- * Answers are cached per side and path.
+ * (`null`); any other failure, or no whole answer within `FILE_LIMITS.timeoutMs`, moves on to the next host; when every
+ * host failed the promise rejects naming the last URL. At most `FILE_LIMITS.parallel` requests are in flight; the
+ * others wait, and their time starts when they are sent. Answers are cached per side and path.
  */
 export function reader(snapshot: PrSnapshot, options: GithubOptions = {}): FileReader {
   const get = fetcher(options);
   const hosts = options.fileHosts ?? FILE_HOSTS;
   const cache = new Map<string, Promise<string | null>>();
+  let busy = 0;
+  const waiting: (() => void)[] = [];
+  /** The text, `null` for a 404, `undefined` for a failure: then the next host. */
+  const attempt = async (url: string): Promise<string | null | undefined> => {
+    while (busy >= FILE_LIMITS.parallel) await new Promise<void>((go) => waiting.push(go));
+    busy += 1;
+    try {
+      const response = await get(url, { method: 'GET', signal: AbortSignal.timeout(options.fileTimeoutMs ?? FILE_LIMITS.timeoutMs) });
+      return response.status === 404 ? null : response.ok ? await response.text() : undefined;
+    } catch {
+      return undefined;
+    } finally {
+      busy -= 1;
+      waiting.shift()?.();
+    }
+  };
   const fetchFile = async (side: Side, path: string): Promise<string | null> => {
     const at = sha(side === 'old' ? snapshot.oldSha : snapshot.newSha, `${side} commit`);
     const ref = encoded(snapshot.ref);
     let last = '';
     for (const host of hosts) {
       last = host(ref, at, segments(path));
-      const response = await get(last, { method: 'GET' }).catch(() => null);
-      if (response?.status === 404) return null;
-      if (response?.ok) return response.text();
+      const answer = await attempt(last);
+      if (answer !== undefined) return answer;
     }
     throw new Error(`could not load ${last}`);
   };
