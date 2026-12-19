@@ -11,6 +11,7 @@ const files = {
   'src/broken.ts': fixture('e2e/fixtures/sandbox/broken.ts'),
   'src/loads-network.ts': fixture('e2e/fixtures/sandbox/loads-network.ts'),
   'src/forge.ts': fixture('e2e/fixtures/sandbox/forge.ts'),
+  'src/broken-large.ts': fixture('e2e/fixtures/sandbox/broken-large.ts'),
 };
 const returned = (value: unknown): Outcome => ({ kind: 'return', value: value as never });
 const blocked = (code: string, detail: string) => ({ kind: 'blocked', reason: { code, detail } });
@@ -137,6 +138,11 @@ test('a module that throws while loading answers that for every call', async ({ 
   expect(first).toMatchObject({ kind: 'throw', name: 'SyntaxError' });
   expect(await start(page, both(files), 'src/loads-network.ts', ['ready'])).toBeNull();
   expect(await call(page, 'new', 'src/loads-network.ts', 'ready', [[]])).toStrictEqual([blocked('network', 'fetch')]);
+  // A 200 KB load failure repeated for 50 inputs keeps to the 4 MB batch cap: 20 copies, then the stand-in.
+  expect(await start(page, both(files), 'src/broken-large.ts', ['read'])).toBeNull();
+  const outcomes = await call(page, 'old', 'src/broken-large.ts', 'read', Array.from({ length: 50 }, () => []));
+  const kinds = outcomes.map((o) => (o.kind === 'throw' ? o.name : o.kind));
+  expect(kinds).toStrictEqual([...Array.from({ length: 20 }, () => 'Error'), ...Array.from({ length: 30 }, () => 'Sandbox')]);
 });
 
 for (const [timezoneId, locale] of [

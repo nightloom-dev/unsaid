@@ -95,8 +95,9 @@
   const MAX_TIMEOUTS = 2;
   const call = async (side, m) => {
     const outcomes = [];
+    // Through `accept` too, so a load failure repeated for a whole batch still keeps to the batch cap.
     const fill = (outcome) => {
-      while (outcomes.length < m.batch.length) outcomes.push(outcome);
+      while (outcomes.length < m.batch.length) outcomes.push(accept(outcome));
     };
     let [chars, timeouts] = [0, 0];
     const accept = (body) => {
