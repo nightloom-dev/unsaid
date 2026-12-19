@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EXACT, candidates, dependency, exactVersion, nodeBuiltin, npmUrl, readTsconfig, splitPackage } from './resolve.ts';
+import { EXACT, candidates, dependency, exactVersion, nodeBuiltin, npmFile, npmUrl, readTsconfig, splitPackage } from './resolve.ts';
 
 describe('exactVersion (INV-9)', () => {
   it('takes the lowest version a range allows', () => {
@@ -45,7 +45,23 @@ describe('exactVersion (INV-9)', () => {
   it('builds only exact jsDelivr URLs', () => {
     expect(npmUrl('date-fns', '4.1.0', 'locale/en-GB')).toBe('https://cdn.jsdelivr.net/npm/date-fns@4.1.0/locale/en-GB/+esm');
     expect(npmUrl('@scope/pkg', '1.0.0', '')).toBe('https://cdn.jsdelivr.net/npm/@scope/pkg@1.0.0/+esm');
-    expect(() => npmUrl('lodash-es', '^4.17.21', '')).toThrow(/not an exact version/);
+    expect(() => npmUrl('lodash-es', '^4.17.21', '')).toThrow(/not an exact npm module/);
+  });
+
+  it('accepts only exact jsDelivr +esm URLs, also for imports inside npm modules', () => {
+    expect(npmFile('https://cdn.jsdelivr.net/npm/@scope/pkg@1.2.3/a/b/+esm')).toStrictEqual({ pkg: '@scope/pkg', version: '1.2.3' });
+    for (const url of [
+      'https://cdn.jsdelivr.net/npm/pkg@^1.2.3/+esm',
+      'https://cdn.jsdelivr.net/npm/pkg@1.2.3/../../gh/o/r@main/x/+esm',
+      'https://cdn.jsdelivr.net/npm/pkg@1.2.3/%2e%2e/+esm',
+      'https://cdn.jsdelivr.net/npm/pkg@1.2.3/+esm?x=1',
+      'https://cdn.jsdelivr.net/npm/pkg@1.2.3/index.js',
+      'https://cdn.jsdelivr.net/gh/o/r@main/x.js',
+      'https://esm.sh/pkg@1.2.3/+esm',
+      'http://cdn.jsdelivr.net/npm/pkg@1.2.3/+esm',
+    ]) {
+      expect([url, npmFile(url)]).toStrictEqual([url, null]);
+    }
   });
 });
 
@@ -53,7 +69,7 @@ describe('specifiers', () => {
   it('splits npm names and refuses what is not one', () => {
     expect(splitPackage('lodash-es')).toStrictEqual({ name: 'lodash-es', subpath: '' });
     expect(splitPackage('@scope/pkg/a/b.js')).toStrictEqual({ name: '@scope/pkg', subpath: 'a/b.js' });
-    for (const bad of ['@/lib/format', 'Upper', '../x', 'a/../../b?c', 'https://x.y/z']) expect(splitPackage(bad)).toBeNull();
+    for (const bad of ['@/lib/format', 'Upper', '../x', 'a/../../b?c', 'a/../b', 'a/./b', '@s/p/..', 'https://x.y/z']) expect(splitPackage(bad)).toBeNull();
   });
 
   it('knows Node built-ins', () => {

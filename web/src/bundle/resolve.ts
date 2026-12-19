@@ -108,9 +108,11 @@ export function splitPackage(specifier: string): { name: string; subpath: string
   const size = specifier.startsWith('@') ? 2 : 1;
   const name = parts.slice(0, size).join('/');
   const subpath = parts.slice(size).join('/');
-  if (!NPM_NAME.test(name) || !/^(?:[\w.~@+-]+(?:\/[\w.~@+-]+)*)?$/.test(subpath)) return null;
+  if (!NPM_NAME.test(name) || !SUBPATH.test(subpath) || subpath.split('/').some((s) => s === '.' || s === '..')) return null;
   return { name, subpath };
 }
+
+const SUBPATH = /^(?:[\w.~@+-]+(?:\/[\w.~@+-]+)*)?$/;
 
 /** An exact version: what the bundler may put in a CDN URL. */
 export const EXACT = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
@@ -131,10 +133,21 @@ export function exactVersion(range: string): string | null {
   return EXACT.test(version) ? version : null;
 }
 
+const NPM_FILE = /^https:\/\/cdn\.jsdelivr\.net\/npm\/((?:@[^/@]+\/)?[^/@]+)@([^/]+)((?:\/[^/]+)*)\/\+esm$/;
+
+/** The package and exact version of a jsDelivr `+esm` URL, or `null` for any other URL: the only shape the bundler fetches. */
+export function npmFile(url: string): { pkg: string; version: string } | null {
+  const [, pkg = '', version = '', rest = ''] = NPM_FILE.exec(url) ?? [];
+  const subpath = rest.slice(1);
+  const ok = NPM_NAME.test(pkg) && EXACT.test(version) && SUBPATH.test(subpath) && !subpath.split('/').some((s) => s === '.' || s === '..');
+  return ok ? { pkg, version } : null;
+}
+
 /** The jsDelivr URL of one npm import: one self-contained ES module for an exact version. */
 export function npmUrl(name: string, version: string, subpath: string): string {
-  if (!EXACT.test(version)) throw new Error(`not an exact version: ${version}`);
-  return `https://cdn.jsdelivr.net/npm/${name}@${version}${subpath ? `/${subpath}` : ''}/+esm`;
+  const url = `https://cdn.jsdelivr.net/npm/${name}@${version}${subpath ? `/${subpath}` : ''}/+esm`;
+  if (!npmFile(url)) throw new Error(`not an exact npm module: ${name}@${version}/${subpath}`);
+  return url;
 }
 
 /** The dependency entry for `name` in a parsed `package.json`, following an `npm:` alias. */

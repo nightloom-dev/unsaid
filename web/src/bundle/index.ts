@@ -8,7 +8,7 @@
 import type { CannotRun, FileReader, PrSnapshot, Side } from '@unsaid/core';
 import * as esbuild from 'esbuild-wasm/esm/browser.js';
 import wasmURL from 'esbuild-wasm/esbuild.wasm?url';
-import { candidates, dependency, dirOf, exactVersion, loaderOf, nodeBuiltin, normalize, npmUrl, readTsconfig, splitPackage } from './resolve.ts';
+import { candidates, dependency, dirOf, exactVersion, loaderOf, nodeBuiltin, normalize, npmFile, npmUrl, readTsconfig, splitPackage } from './resolve.ts';
 
 /** One side of one file, built. */
 export interface Built {
@@ -157,9 +157,10 @@ export async function build(
           if (namespace === 'entry' && spec.startsWith('unsaid:')) return { path: spec.slice(7), namespace: 'unsaid' };
           if (namespace === 'entry' && spec.startsWith('repo:')) return { path: spec.slice(5), namespace: 'repo' };
           if (namespace === 'unsaid') return { path: spec === '@unsaid/codec' ? 'codec/index.ts' : normalize(dirOf(importer) + spec), namespace: 'unsaid' };
+          // Inside an npm module only another exact jsDelivr module may be imported.
           if (namespace === 'npm' && /^(\.{0,2}\/|https:\/\/)/.test(spec)) {
-            const url = new URL(spec, importer);
-            if (url.origin === 'https://cdn.jsdelivr.net') return { path: url.href, namespace: 'npm' };
+            const url = new URL(spec, importer).href;
+            if (npmFile(url)) return { path: url, namespace: 'npm' };
           }
           if (namespace === 'repo') return resolveRepo(spec, importer, kind);
           throw new Cut({ code: 'import-unresolved', detail: spec });
@@ -176,8 +177,9 @@ export async function build(
       );
       b.onLoad({ filter: /.*/, namespace: 'npm' }, (args) =>
         guard(async () => {
-          const at = /\/npm\/((?:@[^/@]+\/)?[^/@]+)@([^/]+)/.exec(args.path);
-          if (at?.[1] && at[2]) resolved.set(at[1], at[2]);
+          const at = npmFile(args.path);
+          if (!at) throw new Cut({ code: 'import-unresolved', detail: args.path });
+          resolved.set(at.pkg, at.version);
           let text = npmCache.get(args.path);
           if (!text) {
             text = fetchText(args.path);
