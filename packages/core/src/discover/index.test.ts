@@ -127,7 +127,7 @@ describe('discover over the network', () => {
     'src/price.ts': "import data from './rates.json';\nimport './price.css';\nimport type { Money } from './types';\nexport const show = (m: Money): string => `${m.cents}`;",
     'src/other.ts': 'export const twice = (n: number): number => n * 2;',
   };
-  const NEW = { ...REPO, 'src/price.ts': REPO['src/price.ts']?.replace('`${m.cents}`', '`${m.cents} ${m.currency}`') ?? '', 'src/other.ts': 'export const twice = (n: number): number => n + n;' };
+  const NEW: Record<string, string> = { ...REPO, 'src/price.ts': REPO['src/price.ts']?.replace('`${m.cents}`', '`${m.cents} ${m.currency}`') ?? '', 'src/other.ts': 'export const twice = (n: number): number => n + n;' };
   const network = () => {
     const asked: string[] = [];
     let open = 0;
