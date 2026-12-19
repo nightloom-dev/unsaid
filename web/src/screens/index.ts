@@ -5,5 +5,5 @@ import "./states.css";
 import "./sheet.css";
 
 export { App } from "./app.tsx";
-export type { AppProps } from "./app.tsx";
-export type { AnalysedFunction, Analysis, AnalysisState, AnalysisTools, GalleryTile, Stage, Start } from "./pending-types.ts";
+export type { AppProps, Start } from "./app.tsx";
+export type { GalleryTile } from "./pending-types.ts";

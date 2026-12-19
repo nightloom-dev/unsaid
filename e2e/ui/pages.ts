@@ -36,7 +36,7 @@ export const PAGES: { name: string; path: string; ready: string; open?: (page: P
   { name: "not-analysed", path: pr("preview/mixed/2", "mergeEnv"), ready: ".state-card" },
   { name: "running", path: pr("preview/running/6"), ready: ".stage-now >> text=Running both versions" },
   { name: "failed", path: pr("preview/failed/3"), ready: "#state-title" },
-  { name: "allowance-spent", path: pr("preview/allowance/4"), ready: "#state-title" },
+  { name: "allowance-notice", path: pr("preview/allowance/4"), ready: ".notice" },
   { name: "github-limit", path: pr("preview/github-limit/5"), ready: "#state-title" },
   { name: "no-functions", path: pr("preview/empty/7"), ready: "#state-title" },
 ];

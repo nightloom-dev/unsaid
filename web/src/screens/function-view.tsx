@@ -1,9 +1,11 @@
 // One function's screen, rendered directly for now with the rules of packages/screen `defaultScreen`: a view per
 // group from the kind of change and the returned values, a control per parameter kind, and the flag sheet.
-// The OpenUI Renderer over `fn.screen.text` takes this over once the pipeline streams screens.
+// The OpenUI Renderer over `fn.screen.text` takes this over once the views are wrapped for it.
 import { isTagged } from "@unsaid/codec";
 import type { Encoded } from "@unsaid/codec";
 import type { Group, Param, PrSnapshot } from "@unsaid/core";
+import { isProbeResult } from "@unsaid/screen";
+import type { FunctionState, Tools } from "../pipeline/index.ts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import {
@@ -26,7 +28,9 @@ import {
   ValueDiff,
 } from "../views/index.ts";
 import { FlagSheet } from "./flag-sheet.tsx";
-import type { AnalysedFunction, AnalysisTools } from "./pending-types.ts";
+
+/** Calls a tool the way a screen program does; a missing tool answers like one still loading. */
+const call = (tools: Tools, name: string, args: Record<string, unknown>) => tools[name]?.(args) ?? Promise.resolve({});
 
 const isPlainObject = (v: Encoded) => typeof v === "object" && v !== null && !Array.isArray(v) && !isTagged(v);
 
@@ -72,13 +76,28 @@ function Control({ param }: { param: Param }) {
   }
 }
 
-export function FunctionView({ fn, snapshot, tools }: { fn: AnalysedFunction; snapshot?: PrSnapshot; tools: AnalysisTools }) {
+interface FunctionViewProps {
+  fn: FunctionState;
+  snapshot?: PrSnapshot;
+  tools: Tools;
+  /** The group whose flag sheet the `flag` tool opened (`AnalysisState.flagged`). */
+  flagged: string | null;
+}
+
+export function FunctionView({ fn, snapshot, tools, flagged }: FunctionViewProps) {
   const { pair, report } = fn;
   const groups = report?.groups ?? [];
   const [load, setLoad] = useState<{ args: Encoded[] | undefined; n: number }>({ args: undefined, n: 0 });
-  const [flagged, setFlagged] = useState<Group | null>(null);
+  const [sheet, setSheet] = useState<string | null>(null);
   const consoleBox = useRef<HTMLDivElement>(null);
-  const probe = useCallback((args: Encoded[]) => tools.probe({ fn: pair.id, args }), [tools, pair.id]);
+  const probe = useCallback(
+    (args: Encoded[]) => call(tools, "probe", { fn: pair.id, args }).then((r) => (isProbeResult(r) ? r : null)),
+    [tools, pair.id],
+  );
+
+  // A flag from a screen program opens the sheet too. Closing is local until the pipeline can clear `flagged`.
+  useEffect(() => setSheet(flagged), [flagged]);
+  const open: Group | undefined = groups.find((g) => g.id === sheet);
 
   useEffect(() => {
     if (load.n === 0) return;
@@ -102,8 +121,11 @@ export function FunctionView({ fn, snapshot, tools }: { fn: AnalysedFunction; sn
                   view={view}
                   inputsRun={report?.inputsRun}
                   load={runnable ? (args) => setLoad((prev) => ({ args, n: prev.n + 1 })) : undefined}
-                  intend={() => void tools.mark_intended({ group: group.id })}
-                  flag={() => setFlagged(group)}
+                  intend={() => void call(tools, "mark_intended", { group: group.id })}
+                  flag={() => {
+                    setSheet(group.id);
+                    void call(tools, "flag", { group: group.id });
+                  }}
                 >
                   {!table && group.examples.length > 1 && (
                     <details className="more">
@@ -126,16 +148,16 @@ export function FunctionView({ fn, snapshot, tools }: { fn: AnalysedFunction; sn
           </div>
         )}
       </FunctionScreen>
-      {flagged && report && (
+      {open && report && (
         <FlagSheet
           input={{
             prUrl: snapshot?.url ?? "",
             pair,
-            group: flagged,
+            group: open,
             inputsRun: report.inputsRun,
-            label: fn.labels.find((l) => l.groupId === flagged.id),
+            label: fn.labels.find((l) => l.groupId === open.id),
           }}
-          onClose={() => setFlagged(null)}
+          onClose={() => setSheet(null)}
         />
       )}
     </>

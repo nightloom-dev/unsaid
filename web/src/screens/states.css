@@ -31,3 +31,27 @@
   gap: var(--s2);
   padding-top: var(--s2);
 }
+
+.notice {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-start;
+  max-width: 52rem;
+  margin-bottom: var(--s5);
+  padding: var(--s4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r2);
+  background: var(--bg-raised);
+  font-size: var(--fs-sm);
+}
+
+.notice > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.notice-title {
+  margin-bottom: var(--s1);
+  font-weight: 600;
+}

@@ -130,7 +130,7 @@
 
 @media (max-width: 30rem) {
   .link-row {
-    border-radius: var(--r-lg);
+    border-radius: var(--r3);
   }
 
   .link-row .btn {
@@ -274,6 +274,7 @@
   display: grid;
   gap: var(--s3);
   align-content: start;
+  align-self: start;
   padding: var(--s5);
   border: 1px dashed var(--line-strong);
   border-radius: var(--r3);

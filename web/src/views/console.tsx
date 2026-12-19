@@ -66,7 +66,8 @@ export function useField(name: string) {
 
 export interface ConsoleProps {
   pair: FunctionPair;
-  probe: (args: Encoded[]) => Promise<ProbeResult>;
+  /** Both versions on these arguments; null when there is nothing to run yet (the `probe` query still empty). */
+  probe: (args: Encoded[]) => Promise<ProbeResult | null>;
   /** Arguments to start from, such as a group's smallest input. Change `key` to load new ones. */
   initial?: Encoded[];
   /** The controls, one per parameter: TextInput, NumberInput, DateInput, Toggle, Select, ListInput, JsonInput. */
@@ -79,7 +80,7 @@ export function Console({ pair, probe, initial, children }: ConsoleProps) {
   const id = useId();
   const [values, setValues] = useState<Encoded[]>(() => initial ?? pair.params.map((p) => defaultFor(p.shape)));
   const [invalid, setInvalid] = useState<ReadonlySet<number>>(new Set());
-  const [answer, setAnswer] = useState<Answer>({ state: "idle" });
+  const [answer, setAnswer] = useState<Answer>({ state: "running" });
   const latest = useRef(0);
 
   const set = (index: number, value: Encoded | undefined) => {
@@ -98,7 +99,7 @@ export function Console({ pair, probe, initial, children }: ConsoleProps) {
     const timer = setTimeout(() => {
       setAnswer({ state: "running" });
       probe(values).then(
-        (result) => call === latest.current && setAnswer({ state: "done", result }),
+        (result) => call === latest.current && setAnswer(result ? { state: "done", result } : { state: "idle" }),
         (cause: unknown) =>
           call === latest.current &&
           setAnswer({ state: "failed", message: cause instanceof Error ? cause.message : String(cause) }),
@@ -124,6 +125,8 @@ export function Console({ pair, probe, initial, children }: ConsoleProps) {
             `The sandbox did not answer: ${answer.message}`
           ) : invalid.size > 0 ? (
             "Waiting for a value that can be read."
+          ) : answer.state === "idle" ? (
+            "Set a value to run both versions."
           ) : !result ? (
             "Running both versions…"
           ) : result.same ? (

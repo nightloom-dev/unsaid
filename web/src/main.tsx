@@ -7,9 +7,11 @@ import "./styles/base.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./screens/index.ts";
-import type { AppProps, Start } from "./screens/index.ts";
+import type { AppProps } from "./screens/index.ts";
+import { start } from "./pipeline/index.ts";
 
-export type { AnalysedFunction, Analysis, AnalysisState, AppProps, GalleryTile, Start } from "./screens/index.ts";
+export type { AppProps, GalleryTile, Start } from "./screens/index.ts";
+export type { Analysis, AnalysisState, FunctionState, Tools } from "./pipeline/index.ts";
 
 export function mount(root: HTMLElement, props: AppProps) {
   createRoot(root).render(
@@ -19,18 +21,6 @@ export function mount(root: HTMLElement, props: AppProps) {
   );
 }
 
-// Until web/src/pipeline lands, a live analysis says so instead of pretending. Replace with the pipeline's `start`.
-const notConnected: Start = () => ({
-  subscribe: (fn) => {
-    fn({ stage: "failed", functions: [], error: { code: "not-connected", message: "Live analysis is not connected in this build yet. The examples will come with the gallery." } });
-    return () => {};
-  },
-  tools: {
-    probe: () => Promise.reject(new Error("not connected")),
-    mark_intended: () => Promise.resolve(),
-  },
-  cancel: () => {},
-});
-
+// No gallery index exists yet, so the live landing shows no example tiles; a pasted link runs live.
 const root = document.getElementById("root");
-if (root?.dataset["app"] === "live") mount(root, { start: notConnected, gallery: [] });
+if (root?.dataset["app"] === "live") mount(root, { start: (ref) => start(ref, "live"), gallery: [] });

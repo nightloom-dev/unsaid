@@ -63,15 +63,16 @@ export const states: { key: string; state: AnalysisState }[] = [
     key: "preview/nothing/1",
     state: {
       stage: "done",
+      flagged: null,
       snapshot: snapshot("preview", "nothing", 1, "Tidy up whitespace handling in slugify", "Reformats `slugify` and renames two locals.", "tidy-agent[bot]", shas, ["Tidy slugify"]),
       functions: [fn(slugify, ran(slugify, 1200))],
-      verdict: { changes: 0, described: 0, unsaid: 0, intended: 0, notChecked: 0, cannotRun: 0 },
     },
   },
   {
     key: "preview/mixed/2",
     state: {
       stage: "done",
+      flagged: null,
       snapshot: snapshot("preview", "mixed", 2, "Harden configuration loading", "Validates ports and moves file reading into one place.", "patch-pilot[bot]", shas, ["Validate ports", "Read config once"]),
       functions: [
         fn(parsePort, portReport, [{ groupId: "9a41c077", label: "unsaid", stance: "none", quote: null, source: null }]),
@@ -82,30 +83,42 @@ export const states: { key: string; state: AnalysisState }[] = [
         blocked("formatHost", [text("host")], "added", "new in this pull request"),
         blocked("mergeEnv", [text("name")], "limit", "the run budget of this pull request was spent"),
       ],
-      verdict: { changes: 1, described: 0, unsaid: 1, intended: 0, notChecked: 0, cannotRun: 6 },
     },
   },
   {
     key: "preview/failed/3",
     state: {
       stage: "failed",
+      flagged: null,
       snapshot: snapshot("preview", "failed", 3, "Add left padding to invoice numbers", "", "patch-pilot[bot]", shas, ["Pad invoice numbers"]),
       functions: [],
-      error: { code: "upstream", message: "Could not load the package left-pad@1.3.0 from the CDN. It did not answer within 20 seconds." },
+      error: { message: "Could not load the package left-pad@1.3.0 from the CDN. It did not answer within 20 seconds." },
     },
   },
   {
     key: "preview/allowance/4",
-    state: { stage: "failed", functions: [], error: { code: "allowance-spent", message: "allowance spent" } },
+    state: {
+      stage: "done",
+      flagged: null,
+      snapshot: snapshot("preview", "allowance", 4, "Validate port numbers", "Rejects ports that are not whole numbers.", "patch-pilot[bot]", shas, ["Validate ports"]),
+      functions: [fn(parsePort, portReport)],
+      notice: { code: "allowance-spent", message: "Today's allowance for model steps is spent." },
+    },
   },
   {
     key: "preview/github-limit/5",
-    state: { stage: "failed", functions: [], error: { code: "rate-limited", message: "GitHub rate limit" } },
+    state: {
+      stage: "failed",
+      flagged: null,
+      functions: [],
+      error: { message: "GitHub's hourly limit for requests from this browser is reached. Try again in an hour; the examples need no GitHub requests." },
+    },
   },
   {
     key: "preview/running/6",
     state: {
       stage: "run",
+      flagged: null,
       snapshot: snapshot("preview", "running", 6, "Harden configuration loading", "Validates ports.", "patch-pilot[bot]", shas, ["Validate ports"]),
       functions: [
         { ...fn(parsePort, undefined), progress: { functionId: parsePort.id, inputsRun: 650, inputsPlanned: 1180, diverged: 118, groups: 1 } },
@@ -117,9 +130,9 @@ export const states: { key: string; state: AnalysisState }[] = [
     key: "preview/empty/7",
     state: {
       stage: "done",
+      flagged: null,
       snapshot: snapshot("preview", "empty", 7, "Update the README", "Docs only.", "tidy-agent[bot]", shas, ["Docs"]),
       functions: [],
-      verdict: { changes: 0, described: 0, unsaid: 0, intended: 0, notChecked: 0, cannotRun: 0 },
     },
   },
 ];

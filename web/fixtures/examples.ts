@@ -2,7 +2,7 @@
 // engine's real runs of its own hero pairs, plus labels written by hand. Nothing here comes from a real pull request.
 import type { FunctionPair, FunctionReport, PrSnapshot } from "@unsaid/core";
 import type { Label } from "@unsaid/api";
-import type { AnalysedFunction, AnalysisState } from "../src/main.tsx";
+import type { AnalysisState, FunctionState } from "../src/main.tsx";
 import { runs } from "./runs.ts";
 
 const ENV = { timeZone: "Europe/Kyiv", locale: "en-US", frozenNow: 1_797_000_000_000 };
@@ -29,7 +29,7 @@ export const snapshot = (
   files: [],
 });
 
-export const fn = (pair: FunctionPair, report: FunctionReport | undefined, labels: Label[] = []): AnalysedFunction => ({
+export const fn = (pair: FunctionPair, report: FunctionReport | undefined, labels: Label[] = []): FunctionState => ({
   pair,
   report,
   labels,
@@ -103,6 +103,7 @@ export const examples: { key: string; state: AnalysisState; fn: string }[] = [
     fn: "splitCsvLine",
     state: {
       stage: "done",
+      flagged: null,
       snapshot: snapshot(
         "northwind-labs",
         "storm-desk",
@@ -126,6 +127,7 @@ export const examples: { key: string; state: AnalysisState; fn: string }[] = [
     fn: "adjustBrightness",
     state: {
       stage: "done",
+      flagged: null,
       snapshot: snapshot(
         "pixelkit",
         "imagery",
@@ -148,6 +150,7 @@ export const examples: { key: string; state: AnalysisState; fn: string }[] = [
     fn: "formatCurrency",
     state: {
       stage: "done",
+      flagged: null,
       snapshot: snapshot(
         "ledgerline",
         "billing",
@@ -171,6 +174,7 @@ export const examples: { key: string; state: AnalysisState; fn: string }[] = [
     fn: "groupBySize",
     state: {
       stage: "done",
+      flagged: null,
       snapshot: snapshot(
         "tablekit",
         "aggregate",
@@ -193,6 +197,7 @@ export const examples: { key: string; state: AnalysisState; fn: string }[] = [
     fn: "parseDay",
     state: {
       stage: "done",
+      flagged: null,
       snapshot: snapshot(
         "harbor-crm",
         "portal",

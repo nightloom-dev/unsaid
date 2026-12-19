@@ -5,7 +5,8 @@ import type { FormEvent } from "react";
 import { HeroTracks } from "../styles/tracks.tsx";
 import { formatCount } from "../views/index.ts";
 import type { GalleryTile } from "./pending-types.ts";
-import { NavContext, RouteLink, parseLink } from "./route.tsx";
+import { parseLink } from "./link.ts";
+import { NavContext, RouteLink } from "./route.tsx";
 
 const STEPS = [
   "Reads the pull request and its changed files at the fork point and at the head.",

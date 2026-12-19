@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { parseLink, readRoute } from "./route.tsx";
+import { parseLink, readRoute } from "./link.ts";
 
 test("a pasted pull request link, with or without a tab, query or hash", () => {
   const ref = { owner: "acme", repo: "web.app", number: 12 };

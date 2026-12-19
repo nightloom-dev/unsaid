@@ -2,7 +2,7 @@
 import { Check } from "lucide-react";
 import { RunTracks } from "../styles/tracks.tsx";
 import { formatCount } from "../views/index.ts";
-import type { AnalysisState, Stage } from "./pending-types.ts";
+import type { AnalysisState, Stage } from "../pipeline/index.ts";
 
 const STAGES: [Stage, string][] = [
   ["fetch", "Reading the pull request"],
@@ -64,22 +64,20 @@ export function Progress({ state }: { state: AnalysisState }) {
   );
 }
 
-export function VerdictLine({ state }: { state: AnalysisState }) {
-  const v = state.verdict;
-  if (!v) return null;
-  const t = totals(state);
+export function VerdictLine({ verdict: v }: { verdict: NonNullable<AnalysisState["verdict"]> }) {
   const extra: [number, string][] = [
     [v.intended, "intended"],
     [v.notChecked, "not checked"],
     [v.cannotRun, v.cannotRun === 1 ? "function cannot run" : "functions cannot run"],
+    [v.notAnalysed, v.notAnalysed === 1 ? "function not analysed" : "functions not analysed"],
   ];
   return (
     <section className="verdict" aria-labelledby="verdict-line">
       {v.changes === 0 ? (
         <h2 id="verdict-line" className="verdict-line">
-          {t.inputs > 0 ? (
+          {v.ran > 0 ? (
             <>
-              No behaviour change found on <span className="num">{formatCount(t.inputs)}</span> inputs
+              No behaviour change found on <span className="num">{formatCount(v.inputs)}</span> inputs
             </>
           ) : (
             "Nothing here could run"
@@ -107,7 +105,7 @@ export function VerdictLine({ state }: { state: AnalysisState }) {
             </li>
           ))}
         <li className="chip">
-          <span className="num">{formatCount(t.inputs)}</span> inputs checked
+          <span className="num">{formatCount(v.inputs)}</span> inputs checked
         </li>
       </ul>
     </section>

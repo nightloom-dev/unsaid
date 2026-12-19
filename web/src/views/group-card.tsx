@@ -22,6 +22,13 @@ const KINDS: Record<ChangeKind, string> = {
 
 export const kindText = (kind: ChangeKind): string => KINDS[kind];
 
+/** Where in the answer the change sits, in words: `$[].total` → "total of an item", `$[]` → "an item". */
+const pathWords = (path: string): string =>
+  (path.match(/\[\]|\.[^.[]+/g) ?? [])
+    .map((step) => (step === "[]" ? "an item" : step.slice(1)))
+    .reverse()
+    .join(" of ");
+
 type GroupLabel = NonNullable<GroupToolResult["label"]>;
 
 /** What the card shows as its state: the label step's answer, unless the user marked the change intended. */
@@ -93,7 +100,7 @@ export function GroupCard({ group, title, view, intend, flag, load, inputsRun, c
           {!title && group.path !== "$" && (
             <>
               {" "}
-              <span className="faint">at</span> <code>{group.path}</code>
+              <span className="faint">in</span> {pathWords(group.path)}
             </>
           )}
         </h3>

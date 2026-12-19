@@ -1,7 +1,7 @@
-// Whole-page states of an analysis: stopped, limit reached, nothing to run.
-import { ArrowLeft, CircleSlash, Clock, RotateCcw } from "lucide-react";
+// States of an analysis: stopped, nothing to run, and the notice when a model step was not available.
+import { ArrowLeft, CircleSlash, Clock, Info, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
-import type { AnalysisState } from "./pending-types.ts";
+import type { AnalysisState } from "../pipeline/index.ts";
 import { RouteLink } from "./route.tsx";
 
 function StateBlock({ icon, title, children, retry }: { icon: ReactNode; title: string; children: ReactNode; retry?: () => void }) {
@@ -26,30 +26,32 @@ function StateBlock({ icon, title, children, retry }: { icon: ReactNode; title: 
   );
 }
 
-/** The analysis stopped: GitHub's or our daily limit, or any other reason, with the message as given. */
+/** The analysis stopped (the pull request could not be read, discovery failed, …), with the pipeline's message. */
 export function Stopped({ error, retry }: { error: NonNullable<AnalysisState["error"]>; retry: () => void }) {
-  if (error.code === "allowance-spent")
-    return (
-      <StateBlock icon={<Clock size={22} />} title="Today's live allowance is spent">
-        <p>
-          Live analysis of new pull requests is limited per day so that it stays free for everyone. The examples need
-          no allowance and still run in full.
-        </p>
-      </StateBlock>
-    );
-  if (error.code === "rate-limited")
-    return (
-      <StateBlock icon={<Clock size={22} />} title="GitHub's hourly limit is reached" retry={retry}>
-        <p>
-          GitHub answers a limited number of requests an hour from one browser without a sign-in, and the fallback could
-          not take over. Try again later; the examples need no GitHub requests.
-        </p>
-      </StateBlock>
-    );
   return (
     <StateBlock icon={<CircleSlash size={22} />} title="The analysis stopped" retry={retry}>
       <p>{error.message}</p>
     </StateBlock>
+  );
+}
+
+/** A model step was not available; the runs went on, so every number on the page still holds. */
+export function Notice({ notice }: { notice: NonNullable<AnalysisState["notice"]> }) {
+  const spent = notice.code === "allowance-spent";
+  return (
+    <aside className="notice" aria-labelledby="notice-title">
+      {spent ? <Clock size={18} aria-hidden="true" /> : <Info size={18} aria-hidden="true" />}
+      <div>
+        <p id="notice-title" className="notice-title">
+          {spent ? "Today's live allowance for the model is spent" : "A model step was not available"}
+        </p>
+        <p className="dim">
+          {spent ? "Live analysis is limited per day so that it stays free. " : `${notice.message} `}
+          Both versions still ran on every input. Changes are marked not checked where the pull request text was not
+          read, and each screen uses the standard layout. The examples need no allowance.
+        </p>
+      </div>
+    </aside>
   );
 }
 

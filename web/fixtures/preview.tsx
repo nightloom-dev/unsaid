@@ -4,7 +4,9 @@ import { decode, encode } from "@unsaid/codec";
 import type { Encoded } from "@unsaid/codec";
 import { sameOutcome } from "@unsaid/core";
 import type { Outcome, ProbeResult } from "@unsaid/core";
+import { groupMutationArgsSchema, probeArgsSchema } from "@unsaid/screen";
 import { mount } from "../src/main.tsx";
+import { verdictOf } from "../src/pipeline/index.ts";
 import type { AnalysisState, Start } from "../src/main.tsx";
 import { examples } from "./examples.ts";
 import { states } from "./states.ts";
@@ -83,22 +85,8 @@ function probe(fnId: string, args: Encoded[]): Promise<ProbeResult> {
   return Promise.resolve({ old, new: next, same: sameOutcome(old, next) });
 }
 
-function withVerdict(state: AnalysisState): AnalysisState {
-  if (state.stage !== "done" || state.verdict) return state;
-  const v = { changes: 0, described: 0, unsaid: 0, intended: 0, notChecked: 0, cannotRun: 0 };
-  for (const f of state.functions) {
-    if (f.report?.status !== "ran") v.cannotRun += 1;
-    for (const g of f.report?.groups ?? []) {
-      v.changes += 1;
-      const label = f.labels.find((l) => l.groupId === g.id)?.label;
-      if (f.intended.includes(g.id)) v.intended += 1;
-      else if (label === "described") v.described += 1;
-      else if (label === "unsaid") v.unsaid += 1;
-      else v.notChecked += 1;
-    }
-  }
-  return { ...state, verdict: v };
-}
+const withVerdict = (state: AnalysisState): AnalysisState =>
+  state.stage === "done" ? { ...state, verdict: verdictOf(state.functions) } : state;
 
 /** The frames a real run would stream before it reaches `final`. */
 function frames(final: AnalysisState): AnalysisState[] {
@@ -110,15 +98,16 @@ function frames(final: AnalysisState): AnalysisState[] {
       const groups = f.report?.groups ?? [];
       return { ...f, report: undefined, labels: [], progress: { functionId: f.pair.id, inputsRun: Math.round(planned * share), inputsPlanned: planned, diverged: 0, groups: share < 0.5 ? Math.min(1, groups.length) : groups.length } };
     });
-  if (final.stage !== "done") return [{ stage: "fetch", functions: [] }, final];
+  const first: AnalysisState = { stage: "fetch", functions: [], flagged: null };
+  if (final.stage !== "done") return [first, final];
   return [
-    { stage: "fetch", functions: [] },
-    { stage: "discover", snapshot, functions: [] },
-    { stage: "build", snapshot, functions: bare },
-    { stage: "plan", snapshot, functions: bare },
-    { stage: "run", snapshot, functions: running(0.35) },
-    { stage: "run", snapshot, functions: running(0.8) },
-    { stage: "label", snapshot, functions: final.functions.map((f) => ({ ...f, labels: [] })) },
+    first,
+    { ...first, stage: "discover", snapshot },
+    { ...first, stage: "build", snapshot, functions: bare },
+    { ...first, stage: "plan", snapshot, functions: bare },
+    { ...first, stage: "run", snapshot, functions: running(0.35) },
+    { ...first, stage: "run", snapshot, functions: running(0.8) },
+    { ...first, stage: "label", snapshot, functions: final.functions.map((f) => ({ ...f, labels: [] })) },
     withVerdict(final),
   ];
 }
@@ -127,8 +116,8 @@ const ALL = new Map<string, AnalysisState>([...examples, ...states].map(({ key, 
 
 const start: Start = (ref) => {
   const key = `${ref.owner}/${ref.repo}/${ref.number}`;
-  const final = ALL.get(key) ?? { stage: "failed", functions: [], error: { code: "not-found", message: `The preview has no fixture for ${key}.` } };
-  let current: AnalysisState = { stage: "fetch", functions: [] };
+  const final: AnalysisState = ALL.get(key) ?? { stage: "failed", functions: [], flagged: null, error: { message: `The preview has no fixture for ${key}.` } };
+  let current: AnalysisState = { stage: "fetch", functions: [], flagged: null };
   const listeners = new Set<(s: AnalysisState) => void>();
   const emit = (s: AnalysisState) => {
     current = s;
@@ -142,17 +131,26 @@ const start: Start = (ref) => {
       return () => listeners.delete(fn);
     },
     tools: {
-      probe: ({ fn, args }) => probe(fn, args),
-      mark_intended: ({ group }) => {
+      probe: async (args) => {
+        const { fn, args: values } = probeArgsSchema.parse(args);
+        return probe(fn, values);
+      },
+      mark_intended: async (args) => {
+        const { group } = groupMutationArgsSchema.parse(args);
         const functions = current.functions.map((f) =>
           f.report?.groups.some((g) => g.id === group)
             ? { ...f, intended: f.intended.includes(group) ? f.intended.filter((id) => id !== group) : [...f.intended, group] }
             : f,
         );
-        emit(withVerdict({ ...current, functions, verdict: undefined }));
-        return Promise.resolve();
+        emit(withVerdict({ ...current, functions }));
+        return {};
+      },
+      flag: async (args) => {
+        emit({ ...current, flagged: groupMutationArgsSchema.parse(args).group });
+        return {};
       },
     },
+    recording: () => ({}),
     cancel: () => timers.forEach(clearTimeout),
   };
 };

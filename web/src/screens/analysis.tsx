@@ -2,11 +2,12 @@
 import type { PrRef, PrSnapshot } from "@unsaid/core";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { Analysis, AnalysisState, FunctionState } from "../pipeline/index.ts";
 import { cannotRunText, formatCount, pathOf } from "../views/index.ts";
+import type { Start } from "./app.tsx";
 import { FunctionView } from "./function-view.tsx";
-import type { AnalysedFunction, Analysis, AnalysisState, Start } from "./pending-types.ts";
 import { RouteLink } from "./route.tsx";
-import { NothingToRun, Stopped } from "./states.tsx";
+import { Notice, NothingToRun, Stopped } from "./states.tsx";
 import { Progress, VerdictLine } from "./verdict.tsx";
 
 function PrHeader({ pr, snapshot, stopped }: { pr: PrRef; snapshot?: PrSnapshot; stopped: boolean }) {
@@ -42,7 +43,7 @@ function PrHeader({ pr, snapshot, stopped }: { pr: PrRef; snapshot?: PrSnapshot;
 }
 
 /** The short state of one function for the list. */
-function brief(f: AnalysedFunction): { text: string; accent: boolean } {
+function brief(f: FunctionState): { text: string; accent: boolean } {
   const cannot = f.report?.cannotRun ?? f.pair.cannotRun;
   if (cannot) return { text: cannot.code === "limit" ? "not analysed" : `cannot run: ${cannotRunText(cannot.code).toLowerCase()}`, accent: false };
   if (!f.report) return { text: f.progress ? `running, ${formatCount(f.progress.inputsRun)} inputs` : "waiting", accent: false };
@@ -55,7 +56,7 @@ function brief(f: AnalysedFunction): { text: string; accent: boolean } {
   };
 }
 
-function FunctionList({ pr, functions, selected }: { pr: PrRef; functions: AnalysedFunction[]; selected: AnalysedFunction }) {
+function FunctionList({ pr, functions, selected }: { pr: PrRef; functions: FunctionState[]; selected: FunctionState }) {
   return (
     <nav className="fn-list" aria-label="Changed functions">
       <h2 className="eyebrow">
@@ -80,7 +81,7 @@ function FunctionList({ pr, functions, selected }: { pr: PrRef; functions: Analy
 }
 
 /** The function the route names, or the first with a change, or the first. */
-const pick = (functions: AnalysedFunction[], fn: string | null) =>
+const pick = (functions: FunctionState[], fn: string | null) =>
   functions.find((f) => f.pair.name === fn) ??
   functions.find((f) => (f.report?.groups.length ?? 0) > 0) ??
   functions[0];
@@ -88,7 +89,7 @@ const pick = (functions: AnalysedFunction[], fn: string | null) =>
 export function AnalysisPage({ pr, fn, start }: { pr: PrRef; fn: string | null; start: Start }) {
   const [attempt, setAttempt] = useState(0);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
-  const [state, setState] = useState<AnalysisState>({ stage: "fetch", functions: [] });
+  const [state, setState] = useState<AnalysisState>({ stage: "fetch", functions: [], flagged: null });
 
   // The page is keyed by the PR, so `pr` never changes here; a retry bumps `attempt`.
   useEffect(() => {
@@ -112,15 +113,16 @@ export function AnalysisPage({ pr, fn, start }: { pr: PrRef; fn: string | null; 
       {state.error ? (
         <Stopped error={state.error} retry={() => setAttempt((a) => a + 1)} />
       ) : state.verdict ? (
-        state.functions.length > 0 && <VerdictLine state={state} />
+        state.functions.length > 0 && <VerdictLine verdict={state.verdict} />
       ) : (
         !done && <Progress state={state} />
       )}
+      {state.notice && <Notice notice={state.notice} />}
       {done && state.functions.length === 0 && <NothingToRun />}
       {selected && analysis && (
         <div className="analysis-body">
           <FunctionList pr={pr} functions={state.functions} selected={selected} />
-          <FunctionView key={selected.pair.id} fn={selected} snapshot={state.snapshot} tools={analysis.tools} />
+          <FunctionView key={selected.pair.id} fn={selected} snapshot={state.snapshot} tools={analysis.tools} flagged={state.flagged} />
         </div>
       )}
     </div>
