@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { labelsRequestSchema, planRequestSchema, screenRequestSchema } from '@unsaid/api';
 import type { GalleryFile, ScreenEvent } from '@unsaid/api';
 import type { FileReader } from '@unsaid/core';
 import { defaultScreen } from '@unsaid/screen';
 import { HEROES, localExecutor, snapshotOf } from '../../../packages/core/src/fixtures/index.ts';
 import type { Hero } from '../../../packages/core/src/fixtures/index.ts';
-import { createPipeline } from './analyse.ts';
+import { createPipeline, PR_LIMITS } from './analyse.ts';
 import type { Adapters, Analysis, Built, Mode } from './analyse.ts';
 import type { AnalysisState } from './state.ts';
 
@@ -127,6 +127,39 @@ describe('pipeline, live', () => {
     slow.now = () => clock;
     const state = await finish(createPipeline(slow)(REF, 'live'));
     expect(state.verdict).toMatchObject({ found: 2, ran: 2, notAnalysed: 0 });
+  });
+
+  it('reads no test file and lists it, and counts the changed files read while discovery runs', async () => {
+    const withTest = adapters([HEROES.csv], server);
+    const real = withTest.loadSnapshot;
+    withTest.loadSnapshot = async (ref) => {
+      const snapshot = await real(ref);
+      return { ...snapshot, files: [...snapshot.files, { path: 'src/__tests__/csv.test.ts', status: 'modified' }] };
+    };
+    const asked: string[] = [];
+    const read = withTest.reader(snapshotOf());
+    withTest.reader = () => (side, path) => (asked.push(path), read(side, path));
+    const seen: AnalysisState['files'][] = [];
+    const analysis = createPipeline(withTest)(REF, 'live');
+    analysis.subscribe((s) => s.stage === 'discover' && seen.push(s.files));
+    const state = await finish(analysis);
+    expect(state.skipped).toStrictEqual([{ path: 'src/__tests__/csv.test.ts', reason: 'test file' }]);
+    expect(asked.filter((path) => path.includes('__tests__'))).toStrictEqual([]);
+    expect(seen.at(-1)).toStrictEqual({ done: 1, total: 1 });
+    expect(state.verdict).toMatchObject({ found: 1, ran: 1 });
+  });
+
+  it('stops with a reason when discovery does not finish in time, instead of waiting for good', async () => {
+    vi.useFakeTimers();
+    try {
+      const stuck = adapters([HEROES.csv], server);
+      stuck.reader = () => () => new Promise(() => {});
+      const ended = finish(createPipeline(stuck)(REF, 'live'));
+      await vi.advanceTimersByTimeAsync(PR_LIMITS.discoverMs);
+      expect(await ended).toMatchObject({ stage: 'failed', error: { message: expect.stringMatching(/took longer than 15 seconds/) } });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('fails with the message when the pull request cannot be read', async () => {

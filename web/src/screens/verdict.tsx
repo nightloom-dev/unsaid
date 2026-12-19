@@ -49,9 +49,16 @@ export function Progress({ state }: { state: AnalysisState }) {
         ))}
       </ol>
       <div className="counters" role="status">
-        <p>
-          <span className="num">{formatCount(t.functions)}</span> {n(t.functions, "function", "functions")} found
-        </p>
+        {state.stage === "discover" && state.files ? (
+          <p>
+            <span className="num">{formatCount(state.files.done)}</span> of <span className="num">{formatCount(state.files.total)}</span>{" "}
+            changed {n(state.files.total, "file", "files")} read
+          </p>
+        ) : (
+          <p>
+            <span className="num">{formatCount(t.functions)}</span> {n(t.functions, "function", "functions")} found
+          </p>
+        )}
         <p>
           <span className="num">{formatCount(t.inputs)}</span> {n(t.inputs, "input", "inputs")} checked
         </p>

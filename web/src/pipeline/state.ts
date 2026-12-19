@@ -1,6 +1,7 @@
 // The state of one analysis and the only function that changes it. Screens read it; nothing else writes it.
 import type { ErrorCode, Label } from '@unsaid/api';
 import type { FunctionPair, FunctionReport, Progress, PrSnapshot } from '@unsaid/core';
+import type { Skipped } from './order.ts';
 
 export type Stage = 'fetch' | 'discover' | 'build' | 'plan' | 'run' | 'label' | 'screen' | 'done' | 'failed';
 
@@ -54,11 +55,17 @@ export interface AnalysisState {
   notice?: { code: ErrorCode; message: string };
   /** The group whose flag sheet is open. */
   flagged: string | null;
+  /** While discovery runs: changed source files done of those it reads. */
+  files?: { done: number; total: number };
+  /** Changed files discovery did not read (test files, over the file limit), with the reason. */
+  skipped?: Skipped[];
 }
 
 export type Action =
   | { type: 'stage'; stage: Stage }
   | { type: 'snapshot'; snapshot: PrSnapshot }
+  | { type: 'files'; done: number; total: number }
+  | { type: 'skipped'; skipped: Skipped[] }
   | { type: 'functions'; pairs: FunctionPair[] }
   | { type: 'resolved'; functionIds: string[]; resolved: FunctionState['resolved'] }
   | { type: 'progress'; progress: Progress }
@@ -106,6 +113,10 @@ function apply(state: AnalysisState, action: Action): AnalysisState {
       return { ...state, stage: action.stage };
     case 'snapshot':
       return { ...state, snapshot: action.snapshot };
+    case 'files':
+      return { ...state, files: { done: action.done, total: action.total } };
+    case 'skipped':
+      return { ...state, skipped: action.skipped };
     case 'functions':
       return { ...state, functions: action.pairs.map((pair) => ({ pair, labels: [], screen: null, intended: [], resolved: [] })) };
     case 'resolved':

@@ -56,6 +56,26 @@
   font-weight: 600;
 }
 
+/* Changed files that were not read: a quiet list, closed until asked for. Long paths wrap inside the box. */
+.notice.skipped > svg {
+  color: var(--text-dim);
+}
+
+.notice.skipped > details {
+  min-width: 0;
+}
+
+.notice.skipped summary {
+  margin-bottom: 0;
+  cursor: pointer;
+}
+
+.skipped-list {
+  margin-top: var(--s2);
+  padding-left: var(--s4);
+  overflow-wrap: anywhere;
+}
+
 /* Beside the verdict on a wide screen, under it on a narrow one. */
 .verdict > .notice {
   margin-bottom: 0;

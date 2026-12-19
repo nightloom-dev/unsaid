@@ -83,6 +83,10 @@ export const states: { key: string; state: AnalysisState }[] = [
         blocked("formatHost", [text("host")], "added", "new in this pull request"),
         blocked("mergeEnv", [text("name")], "limit", "the run budget of this pull request was spent"),
       ],
+      skipped: [
+        { path: "src/config/__tests__/load-config-from-environment-and-files.test.ts", reason: "test file" },
+        { path: "src/config/port.spec.ts", reason: "test file" },
+      ],
     },
   },
   {

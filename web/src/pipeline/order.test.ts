@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FunctionPair } from '@unsaid/core';
-import { runOrder } from './order.ts';
+import { filesToRead, MAX_FILES, runOrder } from './order.ts';
 
 const pair = (id: string, tier: 1 | 2 = 1): FunctionPair => {
   const [path = '', name = ''] = id.split('#');
@@ -34,5 +34,20 @@ describe('runOrder', () => {
 
   it('runs a function whose own text changed before one that only uses a changed helper', () => {
     expect(runOrder([pair('a.ts#helped', 2), pair('b.ts#edited', 1)]).map((p) => p.id)).toEqual(['b.ts#edited', 'a.ts#helped']);
+  });
+});
+
+describe('filesToRead', () => {
+  it('leaves out test files and every source file past the limit, plain modules first, each with its reason', () => {
+    const file = (path: string) => ({ path, status: 'modified' as const });
+    const plain = Array.from({ length: MAX_FILES }, (_, i) => file(`src/lib/m${i}.ts`));
+    const files = [file('src/App.tsx'), file('src/__tests__/a.test.tsx'), file('src/b.spec.ts'), ...plain, file('package-lock.json'), file('src/types.d.ts')];
+    const { read, skipped } = filesToRead(files);
+    expect(read).toStrictEqual(plain);
+    expect(skipped).toStrictEqual([
+      { path: 'src/__tests__/a.test.tsx', reason: 'test file' },
+      { path: 'src/b.spec.ts', reason: 'test file' },
+      { path: 'src/App.tsx', reason: `over the limit of ${MAX_FILES} changed source files` },
+    ]);
   });
 });

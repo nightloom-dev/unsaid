@@ -6,7 +6,7 @@ import { discover, planInputs, run } from '@unsaid/core';
 import type { CannotRun, Executor, FileReader, FunctionPair, FunctionReport, PrRef, PrSnapshot, Side } from '@unsaid/core';
 import { defaultScreen, lint } from '@unsaid/screen';
 import { chunks, functionBrief, groupBriefs, prText } from './briefs.ts';
-import { runOrder } from './order.ts';
+import { filesToRead, runOrder } from './order.ts';
 import { initialState, reduce } from './state.ts';
 import type { Action, AnalysisState, Screen } from './state.ts';
 import { gallerySteps, liveSteps, StepError } from './steps.ts';
@@ -45,8 +45,11 @@ export interface Analysis {
   cancel(): void;
 }
 
-/** The spec's limits per pull request: at most 12 functions run, 60 s of runs from the start of the run stage, 200 ms per call. */
-export const PR_LIMITS = { functions: 12, ms: 60_000, callTimeoutMs: 200 } as const;
+/**
+ * The spec's limits per pull request: at most 12 functions run, 60 s of runs from the start of the run stage, 200 ms per
+ * call; and discovery (the compiler, then the changed files) stops the analysis with a reason after 15 s.
+ */
+export const PR_LIMITS = { functions: 12, ms: 60_000, callTimeoutMs: 200, discoverMs: 15_000 } as const;
 
 const stopped = (pair: FunctionPair, status: 'cannot-run' | 'not-analysed', reason: CannotRun): FunctionReport => ({
   functionId: pair.id,
@@ -124,8 +127,17 @@ async function analyse<B extends Built>(
   dispatch({ type: 'snapshot', snapshot });
   dispatch({ type: 'stage', stage: 'discover' });
   const read = adapters.reader(snapshot);
+  const files = filesToRead(snapshot.files);
+  if (files.skipped.length > 0) dispatch({ type: 'skipped', skipped: files.skipped });
+  dispatch({ type: 'files', done: 0, total: files.read.length });
+  const found = discover({ ...snapshot, files: files.read }, read, (done, total) => dispatch({ type: 'files', done, total }));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, fail) => {
+    const seconds = PR_LIMITS.discoverMs / 1000;
+    timer = setTimeout(() => fail(new Error(`Reading the changed files took longer than ${seconds} seconds, so the analysis stopped. The file hosts may be slow right now; try again, or open an example.`)), PR_LIMITS.discoverMs);
+  });
   // Run order, also the order on the page: plain utilities take the run slots before components and request handlers.
-  const pairs = runOrder(await discover(snapshot, read));
+  const pairs = runOrder(await Promise.race([found, late]).finally(() => clearTimeout(timer)));
   dispatch({ type: 'functions', pairs });
   if (cancelled()) return;
 

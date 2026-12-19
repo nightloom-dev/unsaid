@@ -7,7 +7,7 @@ import { cannotRunText, formatCount, pathOf } from "../views/index.ts";
 import type { Start } from "./app.tsx";
 import { FunctionView } from "./function-view.tsx";
 import { RouteLink } from "./route.tsx";
-import { Notice, NothingToRun, Stopped } from "./states.tsx";
+import { Notice, NothingToRun, SkippedFiles, Stopped } from "./states.tsx";
 import { Progress, VerdictLine } from "./verdict.tsx";
 
 function PrHeader({ pr, snapshot, stopped }: { pr: PrRef; snapshot?: PrSnapshot; stopped: boolean }) {
@@ -142,6 +142,7 @@ export function AnalysisPage({ pr, fn, start }: { pr: PrRef; fn: string | null; 
         !state.verdict && !done && <Progress state={state} />
       )}
       {!verdict && notice}
+      {state.skipped && state.skipped.length > 0 && <SkippedFiles skipped={state.skipped} />}
       {done && state.functions.length === 0 && <NothingToRun />}
       {done && analysis && new URLSearchParams(location.search).has("record") && (
         <Suspense fallback={null}>
