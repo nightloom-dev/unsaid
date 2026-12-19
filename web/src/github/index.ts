@@ -32,8 +32,18 @@ export function parsePrUrl(text: string): PrRef | null {
   const match = LINK.exec(text.trim());
   if (!match) return null;
   const [, owner = '', repo = '', number = ''] = match;
-  const n = Number(number);
-  return n > 0 && Number.isSafeInteger(n) ? { owner, repo, number: n } : null;
+  const ref = { owner, repo, number: Number(number) };
+  return valid(ref) ? ref : null;
+}
+
+const SHA = /^[0-9a-f]{40}$/;
+const segment = (name: string) => /^[A-Za-z0-9_.-]{1,100}$/.test(name) && name !== '.' && name !== '..';
+const valid = (ref: PrRef) => segment(ref.owner) && segment(ref.repo) && Number.isSafeInteger(ref.number) && ref.number > 0;
+
+/** Owner and repo ready for a URL path; refuses anything GitHub would not name a repo, `.` and `..` included. */
+function encoded(ref: PrRef): PrRef {
+  if (!valid(ref)) throw new Error('not a pull request reference');
+  return { owner: encodeURIComponent(ref.owner), repo: encodeURIComponent(ref.repo), number: ref.number };
 }
 
 const fetcher = (options: GithubOptions): typeof fetch => options.fetch ?? globalThis.fetch.bind(globalThis);
@@ -56,25 +66,31 @@ const str = (value: unknown, what: string): string => {
   if (typeof value !== 'string') throw new Error(`GitHub answer has no ${what}`);
   return value;
 };
+/** A full commit SHA, checked before it goes into any URL. */
+const sha = (value: unknown, what: string): string => {
+  const text = str(value, what);
+  if (!SHA.test(text)) throw new Error(`GitHub answer has no full ${what}`);
+  return text;
+};
 
 /** Two GET requests: the pull request, then the compare of its base and head (which also gives the merge base). */
 export async function loadSnapshot(ref: PrRef, options: GithubOptions = {}): Promise<PrSnapshot> {
   const [api, proxy] = [options.api ?? API, options.proxy ?? PROXY];
-  const { owner, repo, number } = ref;
+  const { owner, repo, number } = encoded(ref);
   const pull = obj(await getJson(`${api}/repos/${owner}/${repo}/pulls/${number}`, `${proxy}/pulls/${owner}/${repo}/${number}`, options));
-  const [base, head] = [str(obj(pull['base'])['sha'], 'base.sha'), str(obj(pull['head'])['sha'], 'head.sha')];
+  const [base, head] = [sha(obj(pull['base'])['sha'], 'base.sha'), sha(obj(pull['head'])['sha'], 'head.sha')];
   const basehead = `${base}...${head}`;
   const compare = obj(await getJson(`${api}/repos/${owner}/${repo}/compare/${basehead}`, `${proxy}/compare/${owner}/${repo}/${basehead}`, options));
   const files = Array.isArray(compare['files']) ? compare['files'].map(obj) : [];
   const commits = Array.isArray(compare['commits']) ? compare['commits'].map(obj) : [];
   return {
-    ref: { owner, repo, number },
-    url: typeof pull['html_url'] === 'string' ? pull['html_url'] : `https://github.com/${owner}/${repo}/pull/${number}`,
+    ref: { owner: ref.owner, repo: ref.repo, number },
+    url: `https://github.com/${owner}/${repo}/pull/${number}`,
     title: str(pull['title'], 'title'),
     body: typeof pull['body'] === 'string' ? pull['body'] : '',
     author: typeof obj(pull['user'])['login'] === 'string' ? String(obj(pull['user'])['login']) : '',
     merged: pull['merged'] === true,
-    oldSha: str(obj(compare['merge_base_commit'])['sha'], 'merge_base_commit.sha'),
+    oldSha: sha(obj(compare['merge_base_commit'])['sha'], 'merge_base_commit.sha'),
     newSha: head,
     commits: commits.map((c) => ({ sha: str(c['sha'], 'commit sha'), message: String(obj(c['commit'])['message'] ?? '') })),
     files: files.map((f) => {
@@ -99,10 +115,11 @@ export function reader(snapshot: PrSnapshot, options: GithubOptions = {}): FileR
   const hosts = options.fileHosts ?? FILE_HOSTS;
   const cache = new Map<string, Promise<string | null>>();
   const fetchFile = async (side: Side, path: string): Promise<string | null> => {
-    const sha = side === 'old' ? snapshot.oldSha : snapshot.newSha;
+    const at = sha(side === 'old' ? snapshot.oldSha : snapshot.newSha, `${side} commit`);
+    const ref = encoded(snapshot.ref);
     let last = '';
     for (const host of hosts) {
-      last = host(snapshot.ref, sha, segments(path));
+      last = host(ref, at, segments(path));
       const response = await get(last, { method: 'GET' }).catch(() => null);
       if (response?.status === 404) return null;
       if (response?.ok) return response.text();

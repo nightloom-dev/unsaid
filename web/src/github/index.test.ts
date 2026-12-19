@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { loadSnapshot, parsePrUrl, reader } from './index.ts';
 
 const BASE = 'b'.repeat(40);
-const HEAD = 'h'.repeat(40);
-const MERGE_BASE = 'm'.repeat(40);
+const HEAD = 'c'.repeat(40);
+const MERGE_BASE = 'd'.repeat(40);
 
 /** Trimmed recorded answers: only the fields the adapter reads. */
 const PULL = { html_url: 'https://github.com/o/r/pull/12', title: 'Speed up', body: null, user: { login: 'bot' }, merged: true, base: { sha: BASE }, head: { sha: HEAD } };
@@ -33,11 +33,11 @@ function fake(answer: (url: string) => Answer) {
 /** INV-6: the only request shapes the adapter may send. */
 const ALLOWED = [
   /^https:\/\/api\.github\.com\/repos\/[\w.-]+\/[\w.-]+\/pulls\/\d+$/,
-  /^https:\/\/api\.github\.com\/repos\/[\w.-]+\/[\w.-]+\/compare\/[0-9a-z]{40}\.\.\.[0-9a-z]{40}$/,
+  /^https:\/\/api\.github\.com\/repos\/[\w.-]+\/[\w.-]+\/compare\/[0-9a-f]{40}\.\.\.[0-9a-f]{40}$/,
   /^\/api\/github\/pulls\/[\w.-]+\/[\w.-]+\/\d+$/,
-  /^\/api\/github\/compare\/[\w.-]+\/[\w.-]+\/[0-9a-z]{40}\.\.\.[0-9a-z]{40}$/,
-  /^https:\/\/cdn\.jsdelivr\.net\/gh\/[\w.-]+\/[\w.-]+@[0-9a-z]{40}\/.+$/,
-  /^https:\/\/raw\.githubusercontent\.com\/[\w.-]+\/[\w.-]+\/[0-9a-z]{40}\/.+$/,
+  /^\/api\/github\/compare\/[\w.-]+\/[\w.-]+\/[0-9a-f]{40}\.\.\.[0-9a-f]{40}$/,
+  /^https:\/\/cdn\.jsdelivr\.net\/gh\/[\w.-]+\/[\w.-]+@[0-9a-f]{40}\/.+$/,
+  /^https:\/\/raw\.githubusercontent\.com\/[\w.-]+\/[\w.-]+\/[0-9a-f]{40}\/.+$/,
 ];
 const onlyAllowed = (log: { method: string; url: string }[]) => {
   expect(log.every((r) => r.method === 'GET')).toBe(true);
@@ -56,7 +56,7 @@ describe('parsePrUrl', () => {
   });
 
   it('refuses everything else', () => {
-    for (const text of ['', 'o/r/12', 'https://github.com/o/r/issues/12', 'https://gitlab.com/o/r/pull/12', 'https://github.com/o/r/pull/0', 'https://github.com/o/r/pull/12/x']) {
+    for (const text of ['', 'o/r/12', 'https://github.com/../r/pull/1', 'https://github.com/o/../pull/1', 'https://github.com/o/r/issues/12', 'https://gitlab.com/o/r/pull/12', 'https://github.com/o/r/pull/0', 'https://github.com/o/r/pull/12/x']) {
       expect(parsePrUrl(text)).toBeNull();
     }
   });
@@ -105,6 +105,13 @@ describe('loadSnapshot', () => {
     onlyAllowed(log);
   });
 
+  it('refuses a bad reference or an answer without full SHAs before building any further URL', async () => {
+    const { fetchFn, log } = fake((url) => ({ status: 200, body: url.includes('/compare/') ? COMPARE : { ...PULL, head: { sha: '../../x' } } }));
+    await expect(loadSnapshot({ owner: '..', repo: 'r', number: 1 }, { fetch: fetchFn })).rejects.toThrow(/not a pull request reference/);
+    await expect(loadSnapshot({ owner: 'o', repo: 'r', number: 12 }, { fetch: fetchFn })).rejects.toThrow(/no full head.sha/);
+    expect(log.map((r) => r.url)).toStrictEqual(['https://api.github.com/repos/o/r/pulls/12']);
+  });
+
   it('says so when the pull request does not exist', async () => {
     const { fetchFn } = fake(() => ({ status: 404, body: { message: 'Not Found' } }));
     await expect(loadSnapshot({ owner: 'o', repo: 'r', number: 1 }, { fetch: fetchFn })).rejects.toThrow(/no public pull request/);
@@ -131,5 +138,11 @@ describe('reader', () => {
     expect(await read('new', 'a.ts')).toBe('raw');
     await expect(read('new', 'down.ts')).rejects.toThrow(`could not load https://raw.githubusercontent.com/o/r/${HEAD}/down.ts`);
     onlyAllowed(log);
+  });
+
+  it('refuses a snapshot whose SHA is not a full one', async () => {
+    const { fetchFn, log } = fake(() => ({ status: 200, body: 'x' }));
+    await expect(reader({ ...snapshot, newSha: 'main' }, { fetch: fetchFn })('new', 'a.ts')).rejects.toThrow(/no full new commit/);
+    expect(log).toStrictEqual([]);
   });
 });
