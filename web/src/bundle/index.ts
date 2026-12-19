@@ -45,6 +45,14 @@ const RUNTIME: Record<string, string> = {
 };
 
 let ready: Promise<void> | undefined;
+/** Starts esbuild once per page; a failed start is forgotten, so the next build tries again. */
+const startEsbuild = (): Promise<void> => {
+  ready ??= esbuild.initialize({ wasmURL }).catch((error: unknown) => {
+    ready = undefined;
+    throw error;
+  });
+  return ready;
+};
 const npmCache = new Map<string, Promise<string>>();
 const fetchNpm = async (url: string): Promise<string> => {
   const response = await fetch(url, { method: 'GET' });
@@ -69,7 +77,11 @@ export async function build(
   read: FileReader,
   options: BuildOptions = {},
 ): Promise<Built | { cannotRun: CannotRun }> {
-  await (ready ??= esbuild.initialize({ wasmURL }));
+  try {
+    await startEsbuild();
+  } catch (error) {
+    return { cannotRun: { code: 'build-failed', detail: `the bundler could not start: ${error instanceof Error ? error.message : String(error)}` } };
+  }
   const fetchText = options.fetchText ?? fetchNpm;
   const resolved = new Map<string, string>();
   const manifests = new Map<string, Promise<unknown>>();
