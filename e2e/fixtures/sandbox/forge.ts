@@ -1,4 +1,9 @@
-/** Sandbox fixtures (our own code): code that tries to put its own messages or huge values in front of the host. */
+/**
+ * Sandbox fixtures (our own code): code that tries to reach the runtime's private channel, hand the page huge or
+ * malformed values, or rewrite the runtime's outcomes through patched built-ins. The specs check the visitor's safety
+ * (the page only gets bounded, well-formed outcome text) and that these known rewrites fail. They do not show that a
+ * result can be trusted: code under test can always behave differently inside the sandbox, so results hold for honest code.
+ */
 type Post = (message: unknown, transfer?: Transferable[]) => void;
 /** The first `postMessage` on the prototype chain, around the one on the global; the global's when there is none (Chromium keeps it on the global only). */
 function original(): Post {
