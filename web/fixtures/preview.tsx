@@ -4,9 +4,10 @@ import { decode, encode } from "@unsaid/codec";
 import type { Encoded } from "@unsaid/codec";
 import { sameOutcome } from "@unsaid/core";
 import type { Outcome, ProbeResult } from "@unsaid/core";
-import { groupArgsSchema, groupMutationArgsSchema, probeArgsSchema } from "@unsaid/screen";
+import { stepKey } from "@unsaid/api";
+import { defaultScreen, groupArgsSchema, groupMutationArgsSchema, probeArgsSchema } from "@unsaid/screen";
 import { mount } from "../src/main.tsx";
-import { verdictOf } from "../src/pipeline/index.ts";
+import { functionBrief, groupBriefs, verdictOf } from "../src/pipeline/index.ts";
 import type { AnalysisState, GalleryTile, Start } from "../src/main.tsx";
 import { examples } from "./examples.ts";
 import { states } from "./states.ts";
@@ -114,10 +115,33 @@ function frames(final: AnalysisState): AnalysisState[] {
 }
 
 const ALL = new Map<string, AnalysisState>([...examples, ...states].map(({ key, state }) => [key, state]));
+const EXAMPLES = new Set(examples.map((e) => e.key));
+
+/**
+ * The model's screen step, stubbed for the examples: each function that ran with groups gets the default program as
+ * the model's answer, kept under its step key the way the pipeline keeps it, so `?record` has a recording to save.
+ * The other preview states keep the default screen, which `?record` names before its download.
+ */
+async function withModelScreens(state: AnalysisState): Promise<{ state: AnalysisState; steps: Record<string, unknown> }> {
+  const steps: Record<string, unknown> = {};
+  const snapshot = state.snapshot;
+  const functions = await Promise.all(
+    state.functions.map(async (f) => {
+      const groups = f.report?.status === "ran" ? groupBriefs(f.report.groups) : [];
+      if (!snapshot || groups.length === 0) return f;
+      const fn = functionBrief(f.pair);
+      const text = defaultScreen(fn, groups);
+      steps[await stepKey("screen", { pr: snapshot.ref, headSha: snapshot.newSha, fn, groups })] = { text };
+      return { ...f, screen: { text, streaming: false, source: "model" as const } };
+    }),
+  );
+  return { state: { ...state, functions }, steps };
+}
 
 const start: Start = async (ref) => {
   const key = `${ref.owner}/${ref.repo}/${ref.number}`;
-  const final: AnalysisState = ALL.get(key) ?? { stage: "failed", functions: [], flagged: null, error: { message: `The preview has no fixture for ${key}.` } };
+  const fixture: AnalysisState = ALL.get(key) ?? { stage: "failed", functions: [], flagged: null, error: { message: `The preview has no fixture for ${key}.` } };
+  const { state: final, steps } = EXAMPLES.has(key) ? await withModelScreens(fixture) : { state: fixture, steps: {} };
   let current: AnalysisState = { stage: "fetch", functions: [], flagged: null };
   const listeners = new Set<(s: AnalysisState) => void>();
   const emit = (s: AnalysisState) => {
@@ -161,7 +185,7 @@ const start: Start = async (ref) => {
       },
     },
     dismissFlag: () => emit({ ...current, flagged: null }),
-    recording: () => ({}),
+    recording: () => steps,
     cancel: () => timers.forEach(clearTimeout),
   };
 };
