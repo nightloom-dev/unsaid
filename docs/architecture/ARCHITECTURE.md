@@ -51,8 +51,11 @@ screens ─► pipeline ─► github, bundle, sandbox ─► packages/core (typ
 server ──► packages/api, packages/screen
 packages/api ─► packages/core (types, generator schema) ─► packages/codec
 core inside: diffrun ─► domains, shrink, group      shrink ─► domains      discover, domains, group ─► nothing
-packages/codec, packages/screen ─► nothing in the repo
+packages/screen ─► packages/api (types only)
+packages/codec ─► nothing in the repo
 ```
+
+Inside `packages/`, an import across packages is a relative path with the `.ts` extension, because the server loads these files directly; only `web/` imports the packages by name.
 
 - **Arrows point one way.** The pure core is in the centre: discovery, input domains, differential run, shrinking, grouping. It reaches the outside only through two ports it defines: `FileReader` and `Executor`. Adapters (GitHub, bundler, sandbox, model, cache) and UI are at the edges. Nothing imports `web/src/screens`. `server/` and `web/` meet only through `packages/*`.
 - **One entry per module:** `index.ts`. Other modules import only that entry. Each module's API is in `docs/modules/<module>.md`.
@@ -95,7 +98,7 @@ Outlines, not final code. A change needs the OK of the writer and of every user.
 | `packages/screen/src/index.ts` (C) | model step 3 and lint (C) ⇄ views (D) | View specs `{ name, description, props: zod object }[]`, no React: `FunctionScreen(fn, children)` · `GroupCard(group, view)` · `BeforeAfterTable(group)` · `Calendar(group)` · `TwoLists(group)` · `StringDiff(group)` · `CellGrid(group)` · `Tree(group)` · `ValueDiff(group)` · `Console(fn, controls)` with controls `TextInput(param)`, `NumberInput(param)`, `DateInput(param)`, `Toggle(param)`, `Select(param)`, `ListInput(param)`, `JsonInput(param)` · `Note(text)`. Query tools: `group({ id }) → Group & { label? }`, `probe({ fn, args }) → { old, new, same }`. Mutation tools: `mark_intended({ group })`, `flag({ group })`. `promptFor(fn: FunctionBrief, groups: GroupBrief[]): string` · `lint(program: string, known: { functionId, groupIds, params }): { ok: true } \| { ok: false, errors: string[] }` (unknown component or id, number literal, digit in text, text over 80 characters) · `defaultScreen(fn, groups): string` |
 | `web/src/github/index.ts` (B) | pipeline (C) | `parsePrUrl(text: string): PrRef \| null` · `loadSnapshot(ref: PrRef): Promise<PrSnapshot>` · `reader(snapshot: PrSnapshot): FileReader` |
 | `web/src/bundle/index.ts` (B) | pipeline (C) → sandbox (B) | `Built { side, path, code /* one script, registers the exports */, exports: string[], resolved: { pkg, version }[], bytes }` · `build(side: Side, snapshot: PrSnapshot, path: string, exportNames: string[], read: FileReader): Promise<Built \| { cannotRun: CannotRun }>` |
-| `web/src/sandbox/index.ts` (B) | pipeline (C) → core port | `createExecutor(old: Built, next: Built, opts: { callTimeoutMs: number }): Promise<Executor>` |
+| `web/src/sandbox/index.ts` (B) | pipeline (C) → core port | `createExecutor(old: Built, next: Built, pairs: FunctionPair[], opts: { callTimeoutMs: number }): Promise<Executor>` (a pair says which export it is on each side) |
 | `web/src/pipeline/index.ts` (C) | screens (D) | `Stage = 'fetch' \| 'discover' \| 'build' \| 'plan' \| 'run' \| 'label' \| 'screen' \| 'done' \| 'failed'` · `AnalysisState { stage, snapshot?, functions: { pair: FunctionPair, report?: FunctionReport, labels: Label[], screen: { text, streaming, source: 'model' \| 'default' }, intended: string[], resolved: { pkg, version }[] }[], verdict?: { changes, described, unsaid, intended, notChecked, cannotRun }, error? }` · `start(ref: PrRef, mode: 'live' \| { gallery: GalleryFile }): { subscribe(fn), tools /* map for the Renderer's toolProvider */, cancel() }` |
 
 ## Stack
