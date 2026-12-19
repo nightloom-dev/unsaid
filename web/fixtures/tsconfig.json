@@ -1,0 +1,6 @@
+{
+  // The preview fixtures with the web sources they feed. web/tsconfig.json covers src only, so the
+  // fixtures are checked with `npx tsc -p web/fixtures` until the root typecheck script includes this file.
+  "extends": "../tsconfig.json",
+  "include": [".", "../src"]
+}

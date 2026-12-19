@@ -1,0 +1,300 @@
+/* The analysis page: PR header, verdict, progress, function list, flag sheet. */
+.analysis {
+  display: grid;
+  gap: var(--s6);
+  padding-top: var(--s3);
+}
+
+.back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--fs-sm);
+  text-decoration: none;
+}
+
+.back:hover {
+  color: var(--text);
+}
+
+.pr-head {
+  display: grid;
+  gap: var(--s2);
+}
+
+.pr-repo {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
+.pr-title {
+  max-width: 48ch;
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.pr-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  font-size: var(--fs-sm);
+}
+
+.pr-meta a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+/* Verdict: the largest thing on the page */
+.verdict {
+  display: grid;
+  gap: var(--s4);
+  padding-block: var(--s2) var(--s4);
+  border-bottom: 1px solid var(--line);
+}
+
+.verdict-line {
+  font-size: var(--fs-verdict);
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+  font-weight: 600;
+  animation: rise var(--dur-2) var(--ease) both;
+}
+
+.verdict-line .num {
+  letter-spacing: -0.06em;
+  font-weight: 500;
+}
+
+.verdict-part {
+  white-space: nowrap;
+}
+
+.verdict-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.verdict-more .chip {
+  font-size: var(--fs-sm);
+}
+
+/* Progress */
+.progress {
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s5);
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  background: var(--bg-raised);
+}
+
+.stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s4);
+}
+
+.stage {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--fs-sm);
+  color: var(--text-faint);
+}
+
+.stage-mark {
+  display: grid;
+  place-items: center;
+  width: 1.1rem;
+  height: 1.1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+}
+
+.stage-done {
+  color: var(--text-dim);
+}
+
+.stage-done .stage-mark {
+  border-color: var(--text-dim);
+}
+
+.stage-now {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.stage-now .stage-mark {
+  border-color: var(--accent);
+  background: var(--accent);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.counters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s6);
+  color: var(--text-dim);
+}
+
+.counters .num {
+  font-size: var(--fs-xl);
+  color: var(--text);
+}
+
+.counters .num.accent {
+  color: var(--accent);
+}
+
+/* Function list + function screen */
+.analysis-body {
+  display: grid;
+  gap: var(--s6);
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .analysis-body {
+    grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  }
+
+  .fn-list {
+    position: sticky;
+    top: var(--s5);
+  }
+}
+
+.fn-list {
+  display: grid;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.fn-list ol {
+  display: grid;
+  gap: var(--s1);
+}
+
+.fn-item {
+  display: grid;
+  gap: 2px;
+  padding: var(--s3);
+  border: 1px solid transparent;
+  border-radius: var(--r2);
+  text-decoration: none;
+  transition: background var(--dur-1) var(--ease);
+}
+
+.fn-item:hover {
+  background: var(--bg-raised);
+}
+
+.fn-item[aria-current="page"] {
+  border-color: var(--line-strong);
+  background: var(--bg-raised);
+}
+
+.fn-item-name {
+  font-size: var(--fs-base);
+  overflow-wrap: anywhere;
+}
+
+.fn-item-path,
+.fn-item-state {
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.groups {
+  display: grid;
+  gap: var(--s4);
+}
+
+.more summary {
+  width: fit-content;
+  margin-top: var(--s4);
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.more[open] summary {
+  margin-bottom: var(--s3);
+}
+
+.console-box {
+  scroll-margin-top: var(--s4);
+}
+
+/* Flag sheet */
+.sheet {
+  width: min(52rem, calc(100vw - 2 * var(--gutter)));
+  max-height: calc(100vh - 2 * var(--s5));
+  padding: var(--s5);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r3);
+  background: var(--bg-raised);
+  color: var(--text);
+}
+
+.sheet[open] {
+  display: grid;
+  gap: var(--s4);
+  animation: rise var(--dur-2) var(--ease) both;
+}
+
+.sheet::backdrop {
+  background: oklch(0.1 0.01 70 / 0.7);
+  backdrop-filter: blur(3px);
+}
+
+.sheet-head,
+.sheet-part-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.sheet-head h2 {
+  font-size: var(--fs-xl);
+}
+
+.sheet-close {
+  width: 2.5rem;
+  padding: 0;
+}
+
+.sheet-note {
+  font-size: var(--fs-sm);
+}
+
+.sheet-part {
+  display: grid;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.sheet-part h3 {
+  font-size: var(--fs-base);
+}
+
+.sheet pre {
+  max-height: 16rem;
+  overflow: auto;
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--bg-sunk);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

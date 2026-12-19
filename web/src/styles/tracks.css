@@ -1,0 +1,141 @@
+/* The two-tracks motif. */
+.track-main,
+.track-pr,
+.track-split {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.track-main {
+  stroke: var(--main-track);
+}
+
+.track-pr {
+  stroke: var(--pr-track);
+}
+
+.track-split {
+  stroke: var(--accent);
+}
+
+.fork-point {
+  fill: var(--accent);
+}
+
+.fork-glyph {
+  flex: none;
+  overflow: visible;
+}
+
+.draw {
+  stroke-dasharray: 1;
+  --len: 1;
+  animation: draw 1.4s var(--ease) both;
+}
+
+.draw.late {
+  animation-delay: 0.9s;
+  animation-duration: 0.9s;
+}
+
+.hero-tracks {
+  position: relative;
+  width: 100%;
+  height: clamp(64px, 9vw, 120px);
+}
+
+.hero-tracks svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hero-fork {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 6px var(--accent-soft), 0 0 28px 4px oklch(0.83 0.15 75 / 0.35);
+  animation: rise var(--dur-2) var(--ease) 0.8s both;
+}
+
+.hero-label {
+  position: absolute;
+  left: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1;
+  color: var(--text-faint);
+  background: var(--bg);
+  padding-right: var(--s2);
+}
+
+.hero-label-main {
+  top: calc(33.3% - 1.4em);
+}
+
+.hero-label-pr {
+  top: calc(53.3% + 0.7em);
+}
+
+.run-tracks {
+  position: relative;
+  height: 22px;
+}
+
+.run-line {
+  position: absolute;
+  left: 0;
+  height: 2px;
+  width: calc(var(--done) * 100%);
+  border-radius: 2px;
+  transition: width var(--dur-2) var(--ease);
+}
+
+.run-tracks::before,
+.run-tracks::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--line);
+  border-radius: 2px;
+}
+
+.run-tracks::before,
+.run-line-main {
+  top: 5px;
+}
+
+.run-tracks::after,
+.run-line-pr {
+  top: 15px;
+}
+
+.run-line-main {
+  z-index: 1;
+  background: var(--main-track);
+}
+
+.run-line-pr {
+  z-index: 1;
+  background: var(--pr-track);
+}
+
+.run-fork {
+  position: absolute;
+  z-index: 2;
+  top: 11px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+  animation: rise var(--dur-2) var(--ease) both;
+}

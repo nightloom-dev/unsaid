@@ -1,0 +1,206 @@
+/* Shared view styles: values, main/PR pairs, notes, function screen, group card. */
+.value {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.value-str {
+  color: var(--text);
+}
+
+.value-num {
+  color: var(--pr-track);
+}
+
+.value-mark {
+  display: inline-block;
+  padding: 0 0.45em;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r1);
+  color: var(--text-dim);
+  font-style: italic;
+}
+
+.outcome-other {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.outcome-kind {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.side-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.side-label::before {
+  content: "";
+  width: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--main-track);
+}
+
+.side-new::before {
+  background: var(--pr-track);
+}
+
+.sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: var(--s3);
+}
+
+.side {
+  display: grid;
+  gap: var(--s2);
+  align-content: start;
+  min-width: 0;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--bg-sunk);
+}
+
+.side-changed {
+  border-color: var(--accent-line);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.note {
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+/* Function screen */
+.fn-screen {
+  display: grid;
+  gap: var(--s5);
+  min-width: 0;
+}
+
+.fn-head {
+  display: grid;
+  gap: var(--s2);
+}
+
+.fn-path {
+  overflow-wrap: anywhere;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+.fn-name {
+  font-size: var(--fs-xl);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.fn-name code {
+  font-size: 0.88em;
+  letter-spacing: -0.03em;
+}
+
+.fn-tier {
+  font-size: var(--fs-sm);
+}
+
+.fn-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s6);
+  margin-top: var(--s2);
+}
+
+.fn-stats div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.fn-stats dt {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+.fn-stats dd {
+  font-size: var(--fs-lg);
+}
+
+.state-card {
+  display: flex;
+  gap: var(--s3);
+  align-items: flex-start;
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--bg-sunk);
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+}
+
+.state-card > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.state-card .grow {
+  flex: 1;
+  display: grid;
+  gap: var(--s2);
+}
+
+.state-title {
+  color: var(--text);
+  font-weight: 600;
+  font-size: var(--fs-base);
+}
+
+.state-detail {
+  display: block;
+  margin-top: var(--s2);
+  overflow-wrap: anywhere;
+  color: var(--text-faint);
+}
+
+.state-same > svg {
+  color: var(--described);
+}
+
+.run-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s5);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-xs);
+}
+
+.run-footer div {
+  min-width: 0;
+}
+
+.run-footer dt {
+  color: var(--text-faint);
+}
+
+.run-footer dd {
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}

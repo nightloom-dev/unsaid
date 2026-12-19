@@ -1,0 +1,128 @@
+/* Group card: one behaviour change. */
+.group-card {
+  display: grid;
+  gap: var(--s4);
+  min-width: 0;
+  padding: var(--s5);
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  background: var(--bg-raised);
+  box-shadow: inset 3px 0 0 var(--rail, var(--line-strong));
+}
+
+.group-unsaid {
+  --rail: var(--accent);
+  border-color: oklch(0.83 0.15 75 / 0.32);
+}
+
+.group-described {
+  --rail: var(--described);
+}
+
+.group-intended {
+  --rail: var(--intended);
+}
+
+.group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+}
+
+.group-title {
+  flex: 1 1 14rem;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.group-title code {
+  font-weight: 400;
+}
+
+.group-count {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+
+.group-input {
+  display: grid;
+  gap: var(--s1);
+}
+
+.group-input code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-md);
+}
+
+.group-holds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--fs-sm);
+}
+
+.group-holds ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.group-holds .chip {
+  font-family: var(--font-mono);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.group-view {
+  min-width: 0;
+}
+
+.group-words {
+  font-size: var(--fs-sm);
+}
+
+.group-quote {
+  display: grid;
+  gap: var(--s2);
+  font-size: var(--fs-sm);
+}
+
+.group-quote blockquote {
+  padding: var(--s3) var(--s4);
+  border-left: 2px solid var(--line-strong);
+  border-radius: 0 var(--r1) var(--r1) 0;
+  background: var(--bg-sunk);
+  font-size: var(--fs-base);
+  line-height: var(--lh-snug);
+  overflow-wrap: anywhere;
+}
+
+.group-quote blockquote::before {
+  content: "\201C";
+  color: var(--text-faint);
+}
+
+.group-quote blockquote::after {
+  content: "\201D";
+  color: var(--text-faint);
+}
+
+.quote-described blockquote {
+  border-left-color: var(--described);
+}
+
+.quote-unsaid blockquote {
+  border-left-color: var(--accent);
+}
+
+.group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  padding-top: var(--s2);
+}
