@@ -6,7 +6,7 @@
     "types": ["vite/client"]
   },
   "include": ["src"],
-  // *.test.ts files and their fixtures run in Node: the root tsconfig.json checks them. *.test.tsx files render
-  // React in a DOM (happy-dom) and are checked here.
+  // *.test.ts files and their fixtures run in Node: the root tsconfig.json checks them. *.test.tsx files are
+  // checked here, with the browser's types: they render React (happy-dom) or import modules that use Vite imports.
   "exclude": ["src/**/*.test.ts", "src/**/fixtures"]
 }
