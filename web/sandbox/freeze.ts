@@ -241,15 +241,18 @@ export function install(env: { frozenNow: number; timeZone: string; locale: stri
   define(scope, 'indexedDB', { get: () => { throw reach('database', 'indexedDB'); } });
 }
 
+const FAILED_IMPORT = /^(?:Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed)/;
+const FAILED_FETCH = /^(?:Failed to fetch|NetworkError when attempting to fetch resource|Load failed)/;
 const DOM = new Set(['document', 'window', 'localStorage', 'sessionStorage', 'history', 'alert']);
 const NODE = new Set(['process', 'require', 'Buffer', '__dirname', '__filename', 'global']);
 
 /** A thrown error that means the code reached for something the sandbox does not have, read from its name and message. */
 export function blockedBy(name: string, message: string): CannotRun | null {
   if (name === 'EvalError') return { code: 'eval', detail: 'eval' };
-  if (name === 'TypeError' && message.startsWith('Failed to fetch dynamically imported module')) return { code: 'network', detail: 'dynamic import' };
-  if (name === 'TypeError' && message.startsWith('Failed to fetch')) return { code: 'network', detail: 'fetch' };
-  const missing = name === 'ReferenceError' ? /^(\S+) is not defined$/.exec(message)?.[1] : undefined;
+  // The same reach in every engine's words (Chromium, Firefox, WebKit), so a reason never depends on the visitor's browser.
+  if (name === 'TypeError' && FAILED_IMPORT.test(message)) return { code: 'network', detail: 'dynamic import' };
+  if (name === 'TypeError' && FAILED_FETCH.test(message)) return { code: 'network', detail: 'fetch' };
+  const missing = name === 'ReferenceError' ? (/^(\S+) is not defined$/.exec(message) ?? /^Can't find variable: (\S+)$/.exec(message))?.[1] : undefined;
   if (missing && DOM.has(missing)) return { code: 'dom', detail: missing };
   if (missing && NODE.has(missing)) return { code: 'node-builtin', detail: missing };
   return null;
