@@ -6,6 +6,7 @@ import { discover, planInputs, run } from '@unsaid/core';
 import type { CannotRun, Executor, FileReader, FunctionPair, FunctionReport, PrRef, PrSnapshot, Side } from '@unsaid/core';
 import { defaultScreen, lint } from '@unsaid/screen';
 import { chunks, functionBrief, groupBriefs, prText } from './briefs.ts';
+import { runOrder } from './order.ts';
 import { initialState, reduce } from './state.ts';
 import type { Action, AnalysisState, Screen } from './state.ts';
 import { gallerySteps, liveSteps, StepError } from './steps.ts';
@@ -124,11 +125,12 @@ async function analyse<B extends Built>(
   dispatch({ type: 'snapshot', snapshot });
   dispatch({ type: 'stage', stage: 'discover' });
   const read = adapters.reader(snapshot);
-  const pairs = await discover(snapshot, read);
+  // Run order, also the order on the page: plain utilities take the run slots before components and request handlers.
+  const pairs = runOrder(await discover(snapshot, read));
   dispatch({ type: 'functions', pairs });
   if (cancelled()) return;
 
-  // Static "cannot run" first, then the limit of the spec; the rest is built and run.
+  // Static "cannot run" first, then the limit of the spec, in run order; the rest is built and run.
   const runnable: FunctionPair[] = [];
   for (const pair of pairs) {
     if (pair.cannotRun || !pair.old || !pair.new) {
