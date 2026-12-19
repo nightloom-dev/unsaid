@@ -167,7 +167,8 @@ module.exports = {
   forbidden: rules.map((rule) => ({ severity: "error", ...rule })),
   options: {
     doNotFollow: { path: "node_modules" },
-    exclude: { path: "(^|/)\\.spike/" },
+    // web/dist is the build output: its chunks import each other in cycles.
+    exclude: { path: ["(^|/)\\.spike/", "^web/dist/"] },
     // Type-only imports count as dependencies too.
     tsPreCompilationDeps: true,
     // Reads the root package.json next to each workspace's own, so that an import by

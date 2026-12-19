@@ -22,7 +22,7 @@
 | `preview/running/6` | stays in the run stage |
 | `preview/empty/7` | no changed function to run |
 
-`web/fixtures/tsconfig.json` type-checks the fixtures with the app (`npx tsc -p web/fixtures`). Fixtures are never imported by `web/src`.
+`web/fixtures/tsconfig.json` type-checks the fixtures with the app (`tsc -p web/fixtures`, part of `npm run typecheck`). Fixtures are never imported by `web/src`.
 
 **Modules.**
 
