@@ -1,7 +1,7 @@
 // The analysis page: the PR, the verdict (or the progress until it exists), the function list, one function screen.
 import type { PrRef, PrSnapshot } from "@unsaid/core";
 import { ArrowLeft, ExternalLink } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import type { Analysis, AnalysisState, FunctionState } from "../pipeline/index.ts";
 import { cannotRunText, formatCount, pathOf } from "../views/index.ts";
 import type { Start } from "./app.tsx";
@@ -86,6 +86,9 @@ const pick = (functions: FunctionState[], fn: string | null) =>
   functions.find((f) => (f.report?.groups.length ?? 0) > 0) ??
   functions[0];
 
+/** "Download recording" for a gallery recorder: loaded only when the address has `?record`. */
+const Recorder = lazy(() => import("./record.tsx"));
+
 const FRESH: AnalysisState = { stage: "fetch", functions: [], flagged: null };
 
 export function AnalysisPage({ pr, fn, start }: { pr: PrRef; fn: string | null; start: Start }) {
@@ -140,6 +143,11 @@ export function AnalysisPage({ pr, fn, start }: { pr: PrRef; fn: string | null; 
       )}
       {!verdict && notice}
       {done && state.functions.length === 0 && <NothingToRun />}
+      {done && analysis && new URLSearchParams(location.search).has("record") && (
+        <Suspense fallback={null}>
+          <Recorder state={state} analysis={analysis} />
+        </Suspense>
+      )}
       {selected && analysis && (
         <div className="analysis-body">
           <FunctionList pr={pr} functions={state.functions} selected={selected} />

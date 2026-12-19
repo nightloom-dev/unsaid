@@ -101,3 +101,29 @@ export type GalleryTile = z.infer<typeof galleryTileSchema>;
 
 /** `web/public/gallery/_index.json` (no slug has an underscore): the tiles in gallery order, written by `scripts/record-gallery`. */
 export const galleryIndexSchema = z.array(galleryTileSchema);
+
+/**
+ * What a recorder downloads from the app with `?record` once the verdict is in, and `scripts/record-gallery` reads:
+ * the snapshot, the step answers of the run (`recording()`), the verdict and the function the tile leads with.
+ */
+export const recordingSchema = z.strictObject({
+  snapshot: prSnapshotSchema,
+  steps: galleryFileSchema.shape.steps,
+  verdict: z.looseObject({ changes: count, described: count, unsaid: count }),
+  fn: z.string().min(1),
+});
+export type Recording = z.infer<typeof recordingSchema>;
+
+/** `scripts/record-gallery`: the gallery file and the landing tile of one recording. */
+export function galleryFromRecording(
+  slug: string,
+  recording: unknown,
+  { model, recordedAt }: { model: string; recordedAt: string },
+): { file: GalleryFile; tile: GalleryTile } {
+  const { snapshot, steps, verdict, fn } = recordingSchema.parse(recording);
+  const { changes, described, unsaid } = verdict;
+  return {
+    file: galleryFileSchema.parse({ slug, snapshot, recordedAt, model, engine: ENGINE_VERSION, steps }),
+    tile: galleryTileSchema.parse({ slug, ref: snapshot.ref, title: snapshot.title, author: snapshot.author, fn, verdict: { changes, described, unsaid } }),
+  };
+}

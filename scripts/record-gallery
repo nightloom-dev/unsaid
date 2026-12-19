@@ -23,13 +23,10 @@ fi
 
 SLUG="$1" RECORDING="$2" MODEL="${MODEL:-claude-sonnet-5-5}" node --input-type=module -e '
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { ENGINE_VERSION, galleryFileSchema, galleryIndexSchema, galleryTileSchema } from "./packages/api/src/index.ts";
+import { galleryFromRecording, galleryIndexSchema } from "./packages/api/src/index.ts";
 
 const { SLUG: slug, RECORDING: recording, MODEL: model } = process.env;
-const { snapshot, steps, verdict, fn } = JSON.parse(readFileSync(recording, "utf8"));
-const file = galleryFileSchema.parse({ slug, snapshot, recordedAt: new Date().toISOString(), model, engine: ENGINE_VERSION, steps });
-const { changes, described, unsaid } = verdict;
-const tile = galleryTileSchema.parse({ slug, ref: snapshot.ref, title: snapshot.title, author: snapshot.author, fn, verdict: { changes, described, unsaid } });
+const { file, tile } = galleryFromRecording(slug, JSON.parse(readFileSync(recording, "utf8")), { model, recordedAt: new Date().toISOString() });
 const indexPath = "web/public/gallery/_index.json";
 const index = existsSync(indexPath) ? galleryIndexSchema.parse(JSON.parse(readFileSync(indexPath, "utf8"))) : [];
 const at = index.findIndex((t) => t.slug === slug);

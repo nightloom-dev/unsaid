@@ -238,3 +238,13 @@
 .console-box {
   scroll-margin-top: var(--s4);
 }
+
+/* With ?record: the gallery recorder's download. */
+.recorder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  margin-block: var(--s4);
+  font-size: var(--fs-sm);
+}

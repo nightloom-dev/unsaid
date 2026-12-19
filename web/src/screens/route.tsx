@@ -3,12 +3,13 @@ import { createContext, useContext } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import type { Route } from "./link.ts";
 
-/** The address of a route on the current page (`/` or `/preview.html`). */
+/** The address of a route on the current page (`/` or `/preview.html`). A recorder's `?record` stays on. */
 export function hrefOf(route: Route): string {
-  if (!route.pr) return location.pathname;
+  const record = new URLSearchParams(location.search).has("record");
+  if (!route.pr) return `${location.pathname}${record ? "?record" : ""}`;
   const { owner, repo, number } = route.pr;
   const fn = route.fn ? `&fn=${encodeURIComponent(route.fn)}` : "";
-  return `${location.pathname}?pr=${owner}/${repo}/${number}${fn}`;
+  return `${location.pathname}?pr=${owner}/${repo}/${number}${fn}${record ? "&record" : ""}`;
 }
 
 export const NavContext = createContext<(route: Route) => void>(() => {});
